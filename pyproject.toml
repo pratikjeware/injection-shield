@@ -1,0 +1,129 @@
+[project]
+name = "injection-shield"
+version = "0.1.0"
+description = "A benchmarked runtime firewall for LLM agents: layered defense against direct and indirect prompt injection, jailbreaks and data exfiltration."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Patrick" }]
+keywords = ["llm", "security", "prompt-injection", "firewall", "agents"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pydantic>=2.14,<3",
+]
+
+[project.urls]
+Repository = "https://github.com/pratikjeware/injection-shield"
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9",
+    "deptry>=0.25",
+    "mypy>=2.4",
+    "pip-audit>=2.10",
+    "pre-commit>=4.7",
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "ruff>=0.17",
+]
+docs = [
+    "mkdocs>=1.6.1,<2",
+    "mkdocs-material>=9.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+default-groups = ["dev", "docs"]
+
+[tool.uv.build-backend]
+# README section 6 uses a flat layout with the import package named `shield`.
+module-name = "shield"
+module-root = ""
+
+# ---------------------------------------------------------------- ruff ----
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "C90",      # mccabe complexity
+    "S",        # bandit rules
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+    "PL",       # pylint (includes PLR0915 too-many-statements)
+    "PT",       # pytest style
+    "D",        # pydocstyle
+    "ANN",      # annotations
+    "BLE",      # blind except
+    "T20",      # print statements
+    "ERA",      # commented-out code
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: `assert` is how pytest checks (S101); literal expected values are the
+# point of a test (PLR2004); test names document intent, so per-test
+# docstrings would only repeat them (D1xx).
+"tests/**" = ["S101", "PLR2004", "D100", "D101", "D102", "D103", "D104"]
+
+# ---------------------------------------------------------------- mypy ----
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# -------------------------------------------------------------- pytest ----
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests", "shield"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["shield"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = false
+
+# ------------------------------------------------------------- bandit ----
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+
+# ------------------------------------------------------------- deptry ----
+[tool.deptry]
+known_first_party = ["shield"]

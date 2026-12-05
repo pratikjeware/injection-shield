@@ -1,0 +1,37 @@
+# Architecture Decision Records
+
+Every non-trivial choice (library, algorithm, threshold, trade-off) is
+recorded here as an ADR, following [ADR 0001](0001-record-architecture-decisions.md).
+ADRs are immutable once accepted: to change a decision, add a new ADR that
+supersedes the old one and update the old one's status.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-python-uv-flat-layout.md) | Python 3.12, uv and a flat `shield` package | Accepted |
+| [0003](0003-core-types-pydantic.md) | Core types as frozen, strict Pydantic models | Accepted |
+| [0004](0004-quality-gate-and-ci.md) | Quality gate and CI design | Accepted |
+| [0005](0005-mkdocs-material.md) | MkDocs Material for documentation | Accepted |
+| [0006](0006-sandbox-for-untrusted-content.md) | Sandbox for untrusted content | Accepted |
+| [0007](0007-mit-licence.md) | MIT licence | Proposed |
+
+## Template
+
+```markdown
+# NNNN. Title
+
+- Status: Proposed | Accepted | Superseded by NNNN
+- Date: YYYY-MM-DD
+
+## Context
+What forces are at play, and what problem needs a decision.
+
+## Decision
+What we chose, stated so it can be checked.
+
+## Alternatives considered
+Each option and why it lost.
+
+## Consequences
+What becomes easier, what becomes harder, and what to revisit.
+```

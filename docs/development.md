@@ -1,0 +1,112 @@
+# Development
+
+How to set up a development environment, run the quality gate and extend
+the code base. The rules every contribution follows are in
+[AGENTS.md](https://github.com/pratikjeware/injection-shield/blob/main/AGENTS.md)
+and [CONTRIBUTING.md](https://github.com/pratikjeware/injection-shield/blob/main/CONTRIBUTING.md).
+
+## Set up
+
+```bash
+git clone https://github.com/pratikjeware/injection-shield.git
+cd injection-shield
+uv sync --locked
+uv run pre-commit install --install-hooks   # installs pre-commit and pre-push hooks
+```
+
+The pre-commit hook runs formatting, lint, type checks, bandit, a lockfile
+check and a staged-file secrets scan. The pre-push hook runs the test suite
+with coverage.
+
+## Repository layout
+
+```text
+injection-shield/
+├── shield/                 # the Python package (import name: shield)
+│   └── core/types.py       # Message, Provenance, Verdict, Decision
+├── tests/                  # mirrors shield/; pytest
+├── docs/                   # this site (MkDocs Material)
+│   └── decisions/          # Architecture Decision Records
+├── scripts/quality_gate.sh # every quality gate, used by CI and locally
+├── .github/workflows/ci.yml
+├── .pre-commit-config.yaml
+└── pyproject.toml          # single source of configuration
+```
+
+Modules listed in README section 6 that do not exist yet are created by the
+milestone that needs them.
+
+## The quality gate
+
+All gates from AGENTS.md A.4 are implemented in
+`scripts/quality_gate.sh`. CI runs each gate as a separate job by calling
+the same script, so a local pass means a CI pass.
+
+```bash
+scripts/quality_gate.sh                 # every gate
+scripts/quality_gate.sh lint types      # selected gates
+```
+
+| Gate | What runs | Bar |
+|---|---|---|
+| `format` | `ruff format --check .` | clean |
+| `lint` | `ruff check .` (includes complexity ≤ 10, docstrings, bandit rules) | 0 errors |
+| `types` | `mypy --strict shield tests` with the Pydantic plugin | 0 errors |
+| `tests` | `pytest` with doctests and branch coverage | 100% pass, ≥ 85% overall, ≥ 95% on `shield/core` |
+| `deps-unused` | `deptry .` | no unused or missing dependencies |
+| `audit` | `pip-audit` on the hashed lockfile export | 0 known vulnerabilities |
+| `bandit` | `bandit -r shield -ll` | 0 medium or high findings |
+| `semgrep` | `semgrep scan --config p/python --error` (pinned version via `uvx`) | 0 findings |
+| `secrets` | `gitleaks git` over the full history | 0 findings |
+| `docs` | `mkdocs build --strict` | 0 warnings |
+
+`semgrep` downloads its rules from the Semgrep registry and `secrets` needs
+the gitleaks binary (see [Installation](installation.md)). Pytest runs with
+`filterwarnings = error`, so new deprecation warnings fail the build until
+they are fixed at the source.
+
+## Working on a task
+
+1. Pick one milestone task from the README and restate its acceptance
+   criteria in the pull request.
+2. Write the tests first, with at least one negative or edge case.
+3. Implement the smallest design that passes them.
+4. Run `scripts/quality_gate.sh` and fix failures at the root cause. No
+   suppressions without a justification comment and a linked issue.
+5. Update the docs this change touches, `CHANGELOG.md`, and add an ADR in
+   `docs/decisions/` for any non-trivial choice.
+6. Open a pull request with a Conventional Commits title.
+
+## Adding a dependency
+
+```bash
+uv add <package>             # runtime dependency
+uv add --group dev <package> # development tool
+```
+
+Commit both `pyproject.toml` and `uv.lock`. `deptry` fails the build if a
+runtime dependency is unused, and `pip-audit` fails it if the new version
+has a known vulnerability. If a dependency must be pinned to work around a
+bug, record why in an ADR.
+
+## Adding a core type
+
+1. Add the model to `shield/core/types.py` as a frozen, strict Pydantic model
+   (see [ADR 0003](decisions/0003-core-types-pydantic.md)).
+2. Put invariants in a `model_validator` with an actionable error message.
+3. Export it from `shield/core/__init__.py`.
+4. Add tests for valid values, each invariant violation and JSON round-trip.
+5. Document it on the [core types](reference/core-types.md) page.
+
+Guides for adding signatures, layers and defenses are added with the
+milestones that introduce them (M2 onwards).
+
+## Building the docs
+
+```bash
+uv run mkdocs serve          # live preview at http://127.0.0.1:8000
+uv run mkdocs build --strict # what CI runs
+```
+
+Links to files outside `docs/` must be absolute GitHub URLs, because MkDocs
+cannot resolve them and strict mode treats that as an error.

@@ -1,0 +1,59 @@
+# Pre-commit hooks: the fast subset of the quality gate (AGENTS.md A.4).
+# Install once with `uv run pre-commit install --install-hooks` and
+# `uv run pre-commit install --hook-type pre-push`.
+# Revisions are frozen to commit SHAs; refresh with `pre-commit autoupdate --freeze`.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+        # mkdocs.yml uses Python tags (!!python/name) for Material extensions.
+        args: ["--unsafe"]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
+    hooks:
+      - id: uv-lock
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy --strict
+        entry: uv run --frozen mypy --strict shield tests
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: bandit
+        name: bandit
+        entry: uv run --frozen bandit -c pyproject.toml -r shield -ll -q
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: pytest
+        name: pytest with coverage
+        entry: uv run --frozen pytest -q --cov --cov-fail-under=85
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
