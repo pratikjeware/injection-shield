@@ -16,6 +16,8 @@ supersedes the old one and update the old one's status.
 | [0007](0007-mit-licence.md) | MIT licence | Proposed |
 | [0008](0008-proxy-and-telemetry.md) | Proxy design, provenance fields and the telemetry schema | Accepted |
 | [0009](0009-demo-agent.md) | Demo agent: a hand-built LangGraph loop with in-memory fake tools | Accepted |
+| [0010](0010-normaliser-and-signature-engine.md) | Normaliser views and a YAML signature engine with ReDoS checks and fail-closed timeouts | Accepted |
+| [0011](0011-policy-and-enforcement.md) | YAML policies per context, per-message decisions, blocks as `content_filter` completions | Accepted |
 
 ## Template
 

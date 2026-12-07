@@ -9,6 +9,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- M2 text normaliser (`shield.layers.normalizer`): `raw`, `normalized`
+  (NFKC, invisible and tag characters removed, look-alike letters folded),
+  `tags`, `base64` and `rot13` views, and flags for tag characters,
+  zero-width characters inside words, bidi controls, mixed-script words and
+  decoded base64; emoji joiners and subdivision flags are exempt (ADR 0010).
+- Signature engine (`shield.layers.heuristics`) with 50 YAML rules in
+  `shield/signatures/` (21 injection, 12 jailbreak, 11 obfuscation, 6
+  exfiltration). Regexes with unbounded wildcards or nested variable repeats
+  are rejected at load time; searches time out at 250 ms and a timeout counts
+  as a match. Every rule has positive and negative strings in
+  `tests/signatures/`, and every alternative is exercised.
+- Policies (`shield.core.policy`): `default` and `strict` YAML policies with a
+  `heuristics_block` threshold and an action per context (direct, indirect,
+  output); unsupported actions are rejected. `SHIELD_POLICY` selects one and
+  `SHIELD_SIGNATURES_DIR` replaces the built-in signatures (ADR 0011).
+- Aggregator and pipeline (`shield.core.aggregator`, `shield.core.pipeline`):
+  untrusted content is judged as indirect injection, trusted user text as
+  direct injection, and answers plus tool-call arguments as output.
+- Enforce mode (`SHIELD_MODE=enforce`): blocked requests are answered by the
+  shield with a `content_filter` completion without calling the model;
+  blocked answer choices are replaced, tool calls included. Every response
+  carries `x-shield-action`.
+- `injection-shield signatures` prints the signature catalogue; the
+  [signature reference](docs/reference/signatures.md) is generated from it and
+  checked by a test.
+- Heuristics evaluation (`eval/heuristics_eval.py`), a bounded downloader for
+  deepset/prompt-injections (`eval/datasets/deepset.py`, output git-ignored)
+  and a handcrafted agent-traffic set; results in `eval/results/` and
+  [Evaluation](docs/evaluation.md).
+- E2E tests for enforce mode against a real Ollama.
+- Runtime dependencies `regex` and `pyyaml`.
+
+### Changed
+
+- Telemetry events now carry the policy name and per-message verdicts; in
+  `monitor` mode `event.action` is the action the shield would have taken.
+- `create_app` loads the pipeline at start-up and fails with `PolicyError` or
+  `SignatureError` on a bad configuration; `serve` reports it without a
+  traceback.
+
 - M1 OpenAI-compatible proxy (`shield.proxy`): `POST /v1/chat/completions`
   (non-streaming) and `GET /v1/models` forwarding to Ollama or any
   OpenAI-compatible upstream through an injected httpx2 client; OpenAI-shaped

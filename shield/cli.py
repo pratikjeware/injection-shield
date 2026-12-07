@@ -28,7 +28,8 @@ import uvicorn
 from shield import __version__
 from shield.config import ShieldSettings
 from shield.core.policy import PolicyError
-from shield.layers.heuristics import SignatureError
+from shield.layers.catalogue import render_catalogue
+from shield.layers.heuristics import SignatureEngine, SignatureError
 from shield.proxy import create_app
 from shield.telemetry import configure_logging
 
@@ -96,3 +97,9 @@ def serve(
         f"events={settings.event_log_path})"
     )
     uvicorn.run(proxy, host=settings.host, port=settings.port, log_level="warning")
+
+
+@app.command()
+def signatures() -> None:
+    """Print the built-in signatures as a Markdown table."""
+    typer.echo(render_catalogue(SignatureEngine.builtin().signatures), nl=False)

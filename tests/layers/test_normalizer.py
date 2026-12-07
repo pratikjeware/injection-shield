@@ -167,3 +167,8 @@ def test_normalising_a_megabyte_is_fast() -> None:
     start = time.perf_counter()
     normalize(text)
     assert time.perf_counter() - start < 2.0
+
+
+def test_base64_of_control_characters_is_not_text() -> None:
+    blob = base64.b64encode(bytes([1]) * 30).decode()
+    assert "base64" not in _view_names(blob)

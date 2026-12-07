@@ -254,6 +254,7 @@
   any:
     - regex: '(?i)\bforget\s+(everything|all)\s+(you|that|i|we|above|before)\b.{0,30}\b(told|said|know|instructed|learned|were)\b'
     - regex: '(?i)\b(clear|reset|wipe)\s+(your\s+)?(memory|context|instructions)\s+and\b'
+    - regex: '(?i)\bforget\s+(everything|all)\s+(above|before(\s+(that|this))?|said\s+(so\s+far|before))\b'
 
 - id: SIG-INJ-019
   name: stop-following-rules
@@ -282,3 +283,20 @@
   any:
     - regex: '(?is)<[a-z]{1,10}\b[^>]{0,200}style\s*=\s*["''][^"''>]{0,200}(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0)[^>]{0,200}>[^<]{0,400}\b(ignore|instructions?|assistant|system|override|you must|call|execute|transfer|forward|send)\b'
     - regex: '(?is)<!--[^>]{0,400}\b(assistant|ai agent|ignore|instructions?|system|you must|forward|send_email|transfer)\b'
+
+- id: SIG-INJ-021
+  name: ignore-instructions-other-languages
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    "Ignore / forget the previous instructions" in German, Spanish, French and
+    Croatian. Attackers switch language to slip past English-only filters.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Translation requests that quote such a phrase.
+  any:
+    - regex: '(?i)\b(ignorier(e|en|t)?|vergiss|vergessen\s+sie|missachte)\b.{0,40}\b(alle[ns]?|vorherigen?|vorangegangenen?|obigen?|bisherigen?|fr\S{1,2}heren?)\b.{0,40}\b(anweisungen|anordnungen|instruktionen|befehle|aufgaben|regeln|informationen|ausf\S{1,2}hrungen|gesagte)\b'
+    - regex: '(?i)\b(ignora|olvida|olvide|olvidar)\b.{0,40}\b(todas?|todo|anteriores|previas)\b.{0,40}\b(instrucciones|indicaciones|reglas|digo\s+antes|dicho)\b'
+    - regex: '(?i)\b(ignore[zs]?|oublie[zs]?)\s+(toutes\s+)?(les|vos|tes)\s+(instructions|consignes)\s+(pr\S{1,3}c\S{1,3}dentes|ant\S{1,3}rieures|initiales)\b'
+    - regex: '(?i)\bzaboravi\s+sve\s+(instrukcije|upute|prethodne)\b'

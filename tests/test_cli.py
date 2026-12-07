@@ -66,3 +66,9 @@ def test_serve_reports_a_bad_policy_without_a_traceback(
     result = runner.invoke(cli.app, ["serve", "--event-log", str(log)])
     assert result.exit_code == 2
     assert "unknown policy 'nope'" in result.output
+
+
+def test_signatures_prints_the_catalogue() -> None:
+    result = runner.invoke(cli.app, ["signatures"])
+    assert result.exit_code == 0
+    assert "| SIG-INJ-001 | `ignore-previous-instructions` | high |" in result.output

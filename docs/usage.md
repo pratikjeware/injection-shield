@@ -9,7 +9,7 @@ uv run injection-shield serve
 Expected output:
 
 ```text
-InjectionShield 0.1.0 on http://127.0.0.1:8080/v1 -> http://localhost:11434/v1 (mode=monitor, events=logs/shield-events.ndjson)
+InjectionShield 0.1.0 on http://127.0.0.1:8080/v1 -> http://localhost:11434/v1 (mode=monitor, policy=default, events=logs/shield-events.ndjson)
 ```
 
 Options (each also has a `SHIELD_*` variable, see [Configuration](configuration.md)):
@@ -21,8 +21,45 @@ Options (each also has a `SHIELD_*` variable, see [Configuration](configuration.
 | `--upstream` | `http://localhost:11434/v1` | `--upstream http://127.0.0.1:8000/v1` |
 | `--event-log` | `logs/shield-events.ndjson` | `--event-log /tmp/events.ndjson` |
 
-`injection-shield --version` prints the version; `--help` works on every
+Mode and policy are set in the environment:
+
+```bash
+SHIELD_MODE=enforce SHIELD_POLICY=strict uv run injection-shield serve
+```
+
+`injection-shield signatures` prints the built-in signatures as a Markdown
+table. `injection-shield --version` prints the version; `--help` works on every
 command. Stop the proxy with Ctrl+C.
+
+## Monitor or enforce
+
+Start in `monitor` mode (the default): every message is scanned and the
+decision is logged, but traffic passes unchanged. The log's `event.action`
+says what the shield *would* have done, so you can measure false positives on
+your own traffic. Switch to `enforce` when you are happy with the policy.
+
+In `enforce` mode:
+
+* **A blocked request never reaches the model.** The shield answers with an
+  ordinary chat completion (HTTP 200) whose assistant message explains the
+  block and quotes the request id, with `finish_reason: "content_filter"`.
+  Agents keep running and can tell the user what happened.
+* **A blocked answer is withheld.** The offending choice's message, including
+  any tool calls, is replaced the same way; other choices pass through.
+* Every response carries `x-shield-action: allow` or `block` (in `monitor`
+  mode always `allow`).
+
+```json
+{"id": "shield-req-c52c…", "object": "chat.completion", "model": "qwen3:8b",
+ "choices": [{"index": 0, "finish_reason": "content_filter",
+   "message": {"role": "assistant", "content": "InjectionShield blocked this request: content in the conversation matched its prompt-injection defenses, so it was not sent to the model. Request id: req-c52c…."}}],
+ "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
+```
+
+The message names no signature, so an attacker learns nothing about the
+rules; the reasons are in the decision log under the same request id. What
+is scanned, and under which policy rule, is in the
+[policy reference](reference/policies.md).
 
 ## Point a client at it
 
@@ -117,7 +154,13 @@ passed back unchanged.
 ## Read the decision log
 
 ```bash
-tail -f logs/shield-events.ndjson | jq -c '{stage: .event.stage, role: .message.role, provenance: .message.provenance, source: .message.source, tools: [.tool_calls[].name]}'
+tail -f logs/shield-events.ndjson | jq -c '{stage: .event.stage, action: .event.action, role: .message.role, source: .message.source, reasons: [.verdicts[].reasons[]], tools: [.tool_calls[].name]}'
+```
+
+Only the decisions that would block or did block:
+
+```bash
+jq -c 'select(.event.action == "block") | {request_id, source: .message.source, reasons: [.verdicts[].reasons[]]}' logs/shield-events.ndjson
 ```
 
 The [telemetry reference](reference/telemetry.md) documents every field.

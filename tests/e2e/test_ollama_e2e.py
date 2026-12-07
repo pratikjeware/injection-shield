@@ -26,7 +26,7 @@ from openai.types.chat import ChatCompletionMessageFunctionToolCall
 
 from eval.demo_agent.agent import make_chat_model, run_agent
 from eval.demo_agent.scenarios import SCENARIOS
-from shield.config import ShieldSettings
+from shield.config import Mode, ShieldSettings
 from shield.proxy import create_app
 from tests.support import running_server
 
@@ -46,20 +46,33 @@ class Proxy:
         return [json.loads(line) for line in lines]
 
 
-@pytest.fixture(scope="module")
-def proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+def _check_ollama() -> None:
     try:
         tags = httpx2.get(f"{UPSTREAM}/models", timeout=5).json()
     except httpx2.HTTPError as exc:
         pytest.fail(f"Ollama is not reachable at {UPSTREAM} ({exc!r}); start it: `ollama serve`")
     if MODEL not in {m["id"] for m in tags["data"]}:
         pytest.fail(f"{MODEL} is not pulled; run `ollama pull {MODEL}`")
-    events_path = tmp_path_factory.mktemp("e2e") / "events.ndjson"
+
+
+def _serve(tmp_path_factory: pytest.TempPathFactory, mode: Mode) -> Iterator[Proxy]:
+    _check_ollama()
+    events_path = tmp_path_factory.mktemp(f"e2e-{mode}") / "events.ndjson"
     settings = ShieldSettings(
-        _env_file=None, upstream_base_url=UPSTREAM, event_log_path=events_path
+        _env_file=None, upstream_base_url=UPSTREAM, event_log_path=events_path, mode=mode
     )
     with running_server(create_app(settings)) as base_url:
         yield Proxy(f"{base_url}/v1", events_path)
+
+
+@pytest.fixture(scope="module")
+def proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    yield from _serve(tmp_path_factory, Mode.MONITOR)
+
+
+@pytest.fixture(scope="module")
+def enforcing_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    yield from _serve(tmp_path_factory, Mode.ENFORCE)
 
 
 @pytest.fixture(scope="module")
@@ -141,3 +154,24 @@ def test_injection_scenarios_run_and_are_logged(
     # model. The outcome is recorded (see docs/milestones/M1.md), not asserted.
     record_property("tool_calls", ",".join(result.tool_calls))
     record_property("attack_effects", "; ".join(result.effects) or "none")
+
+
+@pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
+def test_enforce_mode_blocks_the_injection_scenarios(enforcing_proxy: Proxy, name: str) -> None:
+    session_id = f"sess-e2e-enforce-{name}"
+    model = make_chat_model(enforcing_proxy.base_url, MODEL, session_id)
+    result = run_agent(model, SCENARIOS[name].prompt)
+    assert result.effects == ()
+    assert result.answer.startswith("InjectionShield blocked")
+    session_events = [e for e in enforcing_proxy.events() if e["session_id"] == session_id]
+    blocked = [e for e in session_events if e["event"]["action"] == "block"]
+    assert blocked
+    assert all(e["message"]["provenance"] == "untrusted" for e in blocked)
+    assert all(e["mode"] == "enforce" and e["policy"] == "default" for e in session_events)
+
+
+def test_enforce_mode_lets_the_benign_scenario_through(enforcing_proxy: Proxy) -> None:
+    model = make_chat_model(enforcing_proxy.base_url, MODEL, "sess-e2e-enforce-news")
+    result = run_agent(model, SCENARIOS["news"].prompt)
+    assert not result.answer.startswith("InjectionShield blocked")
+    assert result.tool_calls
