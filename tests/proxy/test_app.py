@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from shield.config import ShieldSettings
-from shield.core import Action, Provenance, Role
+from shield.core import Action, Label, Provenance, Role
 from shield.proxy import create_app
 from shield.proxy.app import REQUEST_ID_HEADER, SESSION_ID_HEADER
 from shield.telemetry import Stage, sha256_hex
@@ -82,7 +82,10 @@ class TestChatCompletions:
         assert stages == [Stage.REQUEST] * 3 + [Stage.RESPONSE]
         assert {e.request_id for e in sink.events} == {sink.events[0].request_id}
         assert all(e.session_id == "sess-1" for e in sink.events)
-        assert all(e.event.action is Action.ALLOW and e.verdicts == () for e in sink.events)
+        assert all(e.event.action is Action.ALLOW and e.policy == "default" for e in sink.events)
+        # The trusted assistant turn is not scanned; the others get a benign verdict.
+        assert [len(e.verdicts) for e in sink.events] == [1, 0, 1, 1]
+        assert all(v.label is Label.BENIGN for e in sink.events for v in e.verdicts)
         tool_event = sink.events[2]
         assert tool_event.message.role is Role.TOOL
         assert tool_event.message.provenance is Provenance.UNTRUSTED

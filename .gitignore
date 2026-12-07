@@ -30,3 +30,6 @@ site/
 
 # Decision logs written by the proxy
 logs/
+
+# Downloaded evaluation datasets: data, never committed
+eval/datasets/external/

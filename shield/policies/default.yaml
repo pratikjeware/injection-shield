@@ -1,0 +1,13 @@
+# Default policy: block only high-confidence findings.
+#
+# Heuristic verdict scores come from signature severity: low 0.3, medium 0.6,
+# high 0.9, critical 1.0. A threshold of 0.85 acts on high and critical
+# signatures and only logs medium and low ones, keeping false positives on
+# ordinary traffic rare. Reference: docs/reference/policies.md
+name: default
+description: Block high and critical signature matches in every context.
+thresholds:
+  heuristics_block: 0.85
+on_direct_injection: block
+on_indirect_injection: block
+on_output_exfiltration: block

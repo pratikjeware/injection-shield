@@ -2,14 +2,15 @@
 
 Endpoints:
 
-* ``POST /v1/chat/completions``: validate, infer provenance, decide, log,
-  forward to the upstream, inspect the answer, log, return it.
+* ``POST /v1/chat/completions``: validate, infer provenance, inspect every
+  message, log, forward to the upstream, inspect the answer, log, return it.
 * ``GET /v1/models``: pass the upstream's model list through.
 
-In M1 the shield runs in ``monitor`` mode only and has no detection layers, so
-every decision is ``allow`` with no verdicts and traffic is forwarded
-unchanged. What M1 adds is the provenance model and the decision log that the
-detection layers plug into from M2. ``docs/architecture.md`` shows the flow.
+Inspection is the :class:`~shield.core.pipeline.Pipeline` (signatures plus
+policy). In ``monitor`` mode every decision is logged and traffic passes
+unchanged; in ``enforce`` mode a blocked request is answered by the shield
+without calling the model, and a blocked answer is replaced
+(:mod:`shield.proxy.enforcement`). ``docs/architecture.md`` shows the flow.
 
 Example:
     Run with the CLI (``injection-shield serve``) or any ASGI server::
@@ -22,7 +23,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -35,6 +36,9 @@ from fastapi.responses import JSONResponse
 from shield import __version__
 from shield.config import Mode, ShieldSettings
 from shield.core import Action, Decision, Message, Role
+from shield.core.aggregator import most_severe
+from shield.core.pipeline import Pipeline
+from shield.proxy.enforcement import blocked_completion, withhold_choices
 from shield.proxy.errors import InvalidRequestError, ProxyError, UpstreamError
 from shield.proxy.provenance import infer_messages, message_text, strip_shield_fields
 from shield.proxy.schemas import ChatCompletionRequest, parse_chat_request
@@ -54,6 +58,7 @@ logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "x-shield-request-id"
 SESSION_ID_HEADER = "x-shield-session-id"
+ACTION_HEADER = "x-shield-action"
 MAX_SESSION_ID_LENGTH = 128
 
 
@@ -75,6 +80,21 @@ class Observed:
 
 
 @dataclass(frozen=True, slots=True)
+class ResponseChoice:
+    """One choice of an upstream completion, ready for inspection.
+
+    Attributes:
+        seen: Its content-free description for telemetry.
+        content: The assistant's text.
+        arguments: The raw argument strings of its tool calls.
+    """
+
+    seen: Observed
+    content: str
+    arguments: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RequestContext:
     """Everything every event of one proxied request has in common.
 
@@ -83,6 +103,7 @@ class RequestContext:
         session_id: The client's session identifier, if any.
         model: The model the client asked for.
         mode: The shield's mode.
+        policy: The active policy's name.
         sink: Where events go.
     """
 
@@ -90,6 +111,7 @@ class RequestContext:
     session_id: str | None
     model: str
     mode: Mode
+    policy: str
     sink: EventSink
 
     def emit(self, decision: Decision, stage: Stage, latency_ms: float, seen: Observed) -> None:
@@ -112,6 +134,7 @@ class RequestContext:
                 message=seen.message,
                 verdicts=decision.verdicts,
                 tool_calls=seen.tool_calls,
+                policy=self.policy,
                 latency_ms=latency_ms,
             )
         )
@@ -137,17 +160,17 @@ def message_info(message: Message, index: int | None) -> MessageInfo:
     )
 
 
-def _tool_call_info(call: object) -> ToolCallInfo:
+def _tool_call(call: object) -> tuple[ToolCallInfo, str]:
     function = call.get("function") if isinstance(call, Mapping) else None
     name = function.get("name") if isinstance(function, Mapping) else None
     arguments = function.get("arguments") if isinstance(function, Mapping) else None
     if not isinstance(name, str) or not isinstance(arguments, str):
         msg = "the upstream returned a tool call without a function name and arguments"
         raise UpstreamError(502, msg, code="upstream_bad_response")
-    return ToolCallInfo(name=name, arguments_sha256=sha256_hex(arguments))
+    return ToolCallInfo(name=name, arguments_sha256=sha256_hex(arguments)), arguments
 
 
-def observe_response(body: object) -> list[Observed]:
+def observe_response(body: object) -> list[ResponseChoice]:
     """Describe every choice of an upstream chat completion.
 
     The shield fails closed: a 2xx answer it cannot parse is not passed on,
@@ -157,7 +180,7 @@ def observe_response(body: object) -> list[Observed]:
         body: The upstream's decoded JSON body.
 
     Returns:
-        One :class:`Observed` per choice.
+        One :class:`ResponseChoice` per choice.
 
     Raises:
         UpstreamError: If the body is not a chat completion.
@@ -166,7 +189,7 @@ def observe_response(body: object) -> list[Observed]:
     if not isinstance(choices, list) or not choices:
         msg = "the upstream returned a 2xx response that is not a chat completion"
         raise UpstreamError(502, msg, code="upstream_bad_response")
-    observed: list[Observed] = []
+    observed: list[ResponseChoice] = []
     for choice in choices:
         raw = choice.get("message") if isinstance(choice, Mapping) else None
         if not isinstance(raw, Mapping):
@@ -177,8 +200,9 @@ def observe_response(body: object) -> list[Observed]:
         if not isinstance(calls, list):
             msg = "the upstream returned tool_calls that is not a list"
             raise UpstreamError(502, msg, code="upstream_bad_response")
-        tool_calls = tuple(_tool_call_info(call) for call in calls)
-        observed.append(Observed(message_info(content, None), tool_calls))
+        parsed = [_tool_call(call) for call in calls]
+        seen = Observed(message_info(content, None), tuple(info for info, _ in parsed))
+        observed.append(ResponseChoice(seen, content.content, tuple(a for _, a in parsed)))
     return observed
 
 
@@ -195,18 +219,26 @@ class ChatHandler:
         settings: The proxy settings.
         upstream: Client for the upstream model server.
         sink: Where telemetry events go.
+        pipeline: The inspection pipeline.
     """
 
-    def __init__(self, settings: ShieldSettings, upstream: UpstreamClient, sink: EventSink) -> None:
+    def __init__(
+        self,
+        settings: ShieldSettings,
+        upstream: UpstreamClient,
+        sink: EventSink,
+        pipeline: Pipeline,
+    ) -> None:
         """Store the collaborators."""
         self._settings = settings
         self._upstream = upstream
         self._sink = sink
+        self._pipeline = pipeline
 
     async def handle(
         self, raw_body: bytes, session_id: str | None, request_id: str
     ) -> JSONResponse:
-        """Validate, decide, log, forward and log the answer.
+        """Validate, inspect, log, forward, inspect the answer, log.
 
         Args:
             raw_body: The HTTP request body.
@@ -214,7 +246,9 @@ class ChatHandler:
             request_id: Identifier shared by every event of this request.
 
         Returns:
-            The upstream's response, or its error response unchanged.
+            The upstream's response (or its error response) unchanged, except
+            in ``enforce`` mode: a blocked request gets the shield's own
+            completion and blocked answer choices are replaced.
 
         Raises:
             ProxyError: If the request is invalid or the upstream fails.
@@ -222,28 +256,45 @@ class ChatHandler:
         start = time.perf_counter()
         request = parse_chat_request(raw_body, self._settings.max_messages)
         messages = infer_messages(request.messages)
-        ctx = RequestContext(request_id, session_id, request.model, self._settings.mode, self._sink)
-        decision = self._decide(messages)
-        inspect_ms = _elapsed_ms(start)
-        for index, message in enumerate(messages):
-            ctx.emit(decision, Stage.REQUEST, inspect_ms, Observed(message_info(message, index)))
-        upstream = await self._upstream.chat_completions(_forward_body(request))
-        if httpx2.codes.is_success(upstream.status_code):
-            observed = observe_response(upstream.body)
-            added_ms = max(_elapsed_ms(start) - upstream.elapsed_ms, 0.0)
-            for seen in observed:
-                ctx.emit(Decision(action=Action.ALLOW), Stage.RESPONSE, added_ms, seen)
-        return JSONResponse(
-            upstream.body,
-            status_code=upstream.status_code,
-            headers={REQUEST_ID_HEADER: request_id},
+        ctx = RequestContext(
+            request_id,
+            session_id,
+            request.model,
+            self._settings.mode,
+            self._pipeline.policy.name,
+            self._sink,
         )
+        decisions = self._pipeline.inspect_request(messages)
+        inspect_ms = _elapsed_ms(start)
+        for index, (message, decision) in enumerate(zip(messages, decisions, strict=True)):
+            ctx.emit(decision, Stage.REQUEST, inspect_ms, Observed(message_info(message, index)))
+        if self._enforces(most_severe(decisions)):
+            body = blocked_completion(request_id, request.model, created=int(time.time()))
+            return _respond(body, 200, request_id, Action.BLOCK)
+        upstream = await self._upstream.chat_completions(_forward_body(request))
+        if not httpx2.codes.is_success(upstream.status_code):
+            return _respond(upstream.body, upstream.status_code, request_id, Action.ALLOW)
+        choices = observe_response(upstream.body)
+        answers = [self._pipeline.inspect_response(c.content, c.arguments) for c in choices]
+        added_ms = max(_elapsed_ms(start) - upstream.elapsed_ms, 0.0)
+        for choice, decision in zip(choices, answers, strict=True):
+            ctx.emit(decision, Stage.RESPONSE, added_ms, choice.seen)
+        blocked = {i for i, decision in enumerate(answers) if self._enforces(decision)}
+        if blocked:
+            body = withhold_choices(upstream.body, blocked, request_id)
+            return _respond(body, upstream.status_code, request_id, Action.BLOCK)
+        return _respond(upstream.body, upstream.status_code, request_id, Action.ALLOW)
 
-    def _decide(self, messages: Sequence[Message]) -> Decision:
-        # M1 has no detection layers, so no verdict can be non-benign and the
-        # only possible decision is allow. The pipeline replaces this in M2.
-        logger.debug("deciding", extra={"messages": len(messages), "mode": self._settings.mode})
-        return Decision(action=Action.ALLOW)
+    def _enforces(self, decision: Decision) -> bool:
+        return self._settings.mode is Mode.ENFORCE and decision.action is Action.BLOCK
+
+
+def _respond(body: object, status_code: int, request_id: str, action: Action) -> JSONResponse:
+    return JSONResponse(
+        body,
+        status_code=status_code,
+        headers={REQUEST_ID_HEADER: request_id, ACTION_HEADER: action.value},
+    )
 
 
 def _session_id(request: Request) -> str | None:
@@ -285,7 +336,12 @@ def create_app(
 
     Returns:
         A FastAPI application serving the OpenAI-compatible endpoints.
+
+    Raises:
+        PolicyError: If the configured policy cannot be loaded.
+        SignatureError: If the configured signatures cannot be loaded.
     """
+    pipeline = Pipeline.builtin(settings.policy, settings.signatures_dir)
     headers = {}
     if settings.upstream_api_key is not None:
         headers["Authorization"] = f"Bearer {settings.upstream_api_key.get_secret_value()}"
@@ -300,13 +356,17 @@ def create_app(
         owned_sink = NdjsonFileSink(settings.event_log_path)
         sink = owned_sink
     upstream = UpstreamClient(http)
-    chat = ChatHandler(settings, upstream, sink)
+    chat = ChatHandler(settings, upstream, sink, pipeline)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         logger.info(
             "shield started",
-            extra={"upstream": settings.upstream_base_url, "mode": settings.mode},
+            extra={
+                "upstream": settings.upstream_base_url,
+                "mode": settings.mode,
+                "policy": pipeline.policy.name,
+            },
         )
         yield
         await http.aclose()
@@ -344,11 +404,13 @@ def create_app_from_env() -> FastAPI:
 
 
 __all__ = [
+    "ACTION_HEADER",
     "REQUEST_ID_HEADER",
     "SESSION_ID_HEADER",
     "ChatHandler",
     "Observed",
     "RequestContext",
+    "ResponseChoice",
     "create_app",
     "create_app_from_env",
     "message_info",

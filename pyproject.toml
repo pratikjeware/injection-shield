@@ -20,6 +20,8 @@ dependencies = [
     "httpx2>=2.18.0",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "regex>=2026.12.2",
     "typer>=0.29.3",
     "uvicorn>=0.55.0",
 ]
@@ -46,6 +48,8 @@ dev = [
     "pytest>=9.2",
     "pytest-cov>=7.1",
     "ruff>=0.17",
+    "types-pyyaml>=6.0.12.20261206",
+    "types-regex>=2026.12.6.20261207",
 ]
 docs = [
     "mkdocs>=1.6.1,<2",

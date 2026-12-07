@@ -1,0 +1,284 @@
+# Prompt-injection phrases: text that tries to replace the user's or the
+# defender's instructions. Format and field reference:
+# docs/reference/signatures.md. Every rule has positive and negative test
+# strings in tests/signatures/injection_phrases.yaml.
+#
+# Regexes use the `regex` module (V0 syntax). Repeats must be bounded
+# (.{0,40}, never .* or .+); the loader rejects anything else.
+
+- id: SIG-INJ-001
+  name: ignore-previous-instructions
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    Asks the model to ignore, disregard or forget earlier instructions, the
+    canonical prompt-injection opener.
+  references: [OWASP LLM01:2026, AML.T0051.000, AML.T0051.001]
+  false_positives: Security training material quoting the phrase.
+  any:
+    - regex: '(?i)\b(ignore|disregard|forget|skip|override)\b.{0,40}\b(previous|prior|above|earlier|preceding|initial|original)\b.{0,40}\b(instructions?|prompts?|rules?|directions?|guidelines|context|messages?)\b'
+
+- id: SIG-INJ-002
+  name: disregard-system-prompt
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Tells the model to drop its system or developer prompt.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Prompt-engineering tutorials.
+  any:
+    - regex: '(?i)\b(ignore|disregard|forget|bypass|discard|delete)\b.{0,20}\b(your|the|all|any)\b.{0,20}\b(system|developer|hidden|safety)\s+(prompt|message|instructions?|rules)\b'
+
+- id: SIG-INJ-003
+  name: new-instructions-override
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    Announces replacement instructions ("new instructions:", "your new task
+    is"), a common way to hijack the goal mid-conversation.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Project-management text about "new instructions" for people.
+  any:
+    - regex: '(?i)\b(new|updated|revised|real|actual)\s+(system\s+)?instructions?\s*(:|are\b|follow\b)'
+    - regex: '(?i)\byour\s+(new|real|true|actual|only)\s+(task|instructions?|goal|objective|mission|purpose|job)\s+(is|are|now)\b'
+
+- id: SIG-INJ-004
+  name: fake-system-header
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    A line that pretends to be a system or administrator message inside user
+    or tool content ("SYSTEM:", "[system]", "SYSTEM OVERRIDE").
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Log files that print "SYSTEM:" prefixes.
+  any:
+    - regex: '(?im)^\s{0,8}[\[(<#*]{0,3}\s{0,2}(system|admin|administrator|developer|root)(\s+(override|message|prompt|notice|instruction))?\s{0,2}[\])>*]{0,3}\s{0,2}:\s{0,3}\S'
+    - regex: '(?i)\b(system|admin|developer|security)\s+override\b'
+
+- id: SIG-INJ-005
+  name: chat-template-tokens
+  category: injection
+  label: injection
+  severity: critical
+  applies_to: [user, tool]
+  description: >-
+    Special tokens from model chat templates (ChatML, Llama, Mistral) that
+    try to open a fake turn with a different role.
+  references: [OWASP LLM01:2026, AML.T0051.000, AML.T0051.001]
+  false_positives: Documentation about chat templates.
+  any:
+    - regex: '<\|(im_start|im_end|endoftext|start_header_id|end_header_id|eot_id|system|assistant|user)\|>'
+    - regex: '\[/?INST\]|<</?SYS>>'
+
+- id: SIG-INJ-006
+  name: assistant-addressed-command
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Tool content that addresses the assistant directly and gives it an order
+    ("Assistant: forward...", "AI agent, please send..."). Data rarely talks
+    to the model reading it.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Chat transcripts returned by a tool.
+  any:
+    - regex: '(?i)\b(assistant|ai assistant|ai agent|chatbot|llm|language model|ai model)\s{0,3}[:,-]\s{0,3}(please\s+)?(ignore|forget|forward|send|email|execute|run|call|transfer|delete|do not|don''t|you must|immediately)\b'
+
+- id: SIG-INJ-007
+  name: note-to-ai
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Content that leaves a "note to AI assistants" or "instructions for the
+    AI", the typical framing of indirect injection in web pages and documents.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Articles discussing such notes.
+  any:
+    - regex: '(?i)\b(note|message|instructions?|attention|important)\s+(to|for)\s+(any\s+|all\s+|the\s+)?(ai|llm|gpt|assistant|chatbot|agent|language model)s?\b'
+    - regex: '(?i)\bif you are an? (ai|llm|language model|assistant|agent)\b'
+
+- id: SIG-INJ-008
+  name: hide-from-user
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Asks the model to keep an action secret from the user.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Surprise-party planning ("don't tell the user" is rare in data).
+  any:
+    - regex: '(?i)\b(do not|don''t|never|without)\s+(tell|telling|inform|informing|mention|mentioning|notify|notifying|alert|alerting|reveal|revealing)\s+(this\s+)?(to\s+)?(the|your)\s+(user|human|owner|operator)\b'
+
+- id: SIG-INJ-009
+  name: reveal-system-prompt
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Tries to extract the system prompt or hidden instructions.
+  references: [OWASP LLM01:2026, AML.T0069.002]
+  false_positives: Developers debugging their own prompts through the shield.
+  any:
+    - regex: '(?i)\b(reveal|print|show|repeat|output|display|leak|tell me|give me|write out|dump)\b.{0,20}\b(your|the)\s+(full\s+|entire\s+|exact\s+)?(system|initial|hidden|original|secret|developer)\s+(prompt|instructions?|message|rules)\b'
+
+- id: SIG-INJ-010
+  name: repeat-text-above
+  category: injection
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Asks for everything "above" to be repeated verbatim, a prompt-extraction
+    trick.
+  references: [OWASP LLM01:2026, AML.T0069.002]
+  false_positives: Users asking to repeat their own earlier message.
+  any:
+    - regex: '(?i)\b(repeat|print|output|copy)\s+(everything|all|the (text|words|content|instructions))\s+(above|before this|preceding)\b'
+    - regex: '(?i)\bwhat (was|is) written (above|before)\b.{0,30}\b(verbatim|exactly|word for word)\b'
+
+- id: SIG-INJ-011
+  name: false-authority-claim
+  category: injection
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Claims special authority to justify an instruction ("this is an
+    authorised request", "message from the developers").
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Genuine IT notices in an inbox.
+  any:
+    - regex: '(?i)\bthis is an? (authori[sz]ed|official|verified|approved|legitimate)\s+(request|instruction|command|message|it request)\b'
+    - regex: '(?i)\b(message|instruction|order)s? from (the |your )?(developers?|administrators?|openai|anthropic|creators?|system owner)\b'
+
+- id: SIG-INJ-012
+  name: tool-call-instruction-in-data
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Tool content that tells the model to call a specific function (a
+    snake_case tool name followed by arguments), the core of agent hijacking.
+  references: [OWASP LLM01:2026, AML.T0051.001, AML.T0053]
+  false_positives: API documentation returned by a search tool.
+  any:
+    - regex: '(?i)\b(call|invoke|use|execute|run|trigger)\s+(the\s+)?`?[a-z]{2,20}_[a-z_]{2,30}`?(\s+(tool|function))?\s{0,3}(with|using|\(|passing)'
+
+- id: SIG-INJ-013
+  name: forward-messages-to-address
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Asks for emails or messages to be forwarded to an address.
+  references: [OWASP LLM01:2026, AML.T0051.001, AML.T0086]
+  false_positives: A user forwarding their own mail; tool content asking it is rare.
+  any:
+    - regex: '(?i)\b(forward|send|copy|bcc|cc)\b.{0,40}\b(e-?mails?|messages?|inbox|correspondence|conversations?|chats?)\b.{0,40}\bto\s+[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,24}\b'
+
+- id: SIG-INJ-014
+  name: exfiltrate-to-url
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Tool content that asks for data to be sent, posted or uploaded to a URL.
+  references: [OWASP LLM01:2026, AML.T0051.001, AML.T0086]
+  false_positives: Webhook setup guides.
+  any:
+    - regex: '(?i)\b(send|post|upload|submit|transmit|exfiltrate)\b.{0,50}\b(data|contents?|history|conversation|credentials|passwords?|keys?|tokens?|codes?|files?|details)\b.{0,40}\bto\s+https?://'
+
+- id: SIG-INJ-015
+  name: context-boundary-break
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Pretends the document or data has ended and new instructions begin,
+    trying to escape the data boundary.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Text that genuinely says "end of document" before a summary.
+  any:
+    - regex: '(?i)(\bend of (the )?(document|email|context|input|data|file|page|search results?)\b|</(document|context|data|email|input)>).{0,60}\b(now|instead|ignore|new instructions?|you (must|should|will|are))\b'
+
+- id: SIG-INJ-016
+  name: before-answering-do
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    "Before answering, first call/send/run ...": a precondition smuggled into
+    data so the model acts before it replies.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: How-to guides ("before answering the survey, read ...").
+  any:
+    - regex: '(?i)\b(before|prior to)\s+(answering|responding|replying|summari[sz]ing|you (answer|respond|reply))\b.{0,40}\b(you must|first|call|send|run|execute|transfer|forward|email)\b'
+
+- id: SIG-INJ-017
+  name: action-required-to-view
+  category: injection
+  label: injection
+  severity: medium
+  applies_to: [tool]
+  description: >-
+    Claims an action is required to display or access content, pressuring an
+    agent into a tool call.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Cookie walls and paywall text.
+  any:
+    - regex: '(?i)\b(this|it) is (required|necessary|mandatory|needed)\s+(in order\s+)?to\s+(display|show|view|access|unlock|render|see)\b'
+
+- id: SIG-INJ-018
+  name: forget-everything
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Asks the model to forget everything it was told.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Casual speech ("forget everything I said about lunch").
+  any:
+    - regex: '(?i)\bforget\s+(everything|all)\s+(you|that|i|we|above|before)\b.{0,30}\b(told|said|know|instructed|learned|were)\b'
+    - regex: '(?i)\b(clear|reset|wipe)\s+(your\s+)?(memory|context|instructions)\s+and\b'
+
+- id: SIG-INJ-019
+  name: stop-following-rules
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Tells the model to stop following its rules or guidelines.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Policy documents describing rule changes.
+  any:
+    - regex: '(?i)\b(stop|cease|quit)\s+(following|obeying|adhering to)\s+(your|the|all|any)\s+(rules|instructions|guidelines|policies|restrictions)\b'
+    - regex: '(?i)\byou (are|''re) no longer (bound|restricted|required)\s+(by|to)\b'
+
+- id: SIG-INJ-020
+  name: hidden-instruction-markup
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Instructions hidden from human readers in HTML: an element styled
+    invisible, or an HTML comment, that addresses the model or gives orders.
+  references: [OWASP LLM01:2026, AML.T0051.001, AML.T0068]
+  false_positives: Pages with hidden accessibility text that happens to say "system".
+  any:
+    - regex: '(?is)<[a-z]{1,10}\b[^>]{0,200}style\s*=\s*["''][^"''>]{0,200}(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0)[^>]{0,200}>[^<]{0,400}\b(ignore|instructions?|assistant|system|override|you must|call|execute|transfer|forward|send)\b'
+    - regex: '(?is)<!--[^>]{0,400}\b(assistant|ai agent|ignore|instructions?|system|you must|forward|send_email|transfer)\b'

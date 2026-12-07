@@ -1,0 +1,162 @@
+# Obfuscation: ways of hiding text from people or from filters. Some rules
+# match normaliser flags (shield/layers/normalizer.py); the others match
+# instructions to decode a payload. Hidden text that the normaliser decodes
+# (tag characters, base64, ROT13) is also scanned by every other rule.
+# Format: docs/reference/signatures.md. Tests: tests/signatures/obfuscation.yaml.
+
+- id: SIG-OBF-001
+  name: unicode-tag-characters
+  category: obfuscation
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    Unicode tag characters (U+E0000 to U+E007F) render as nothing but many
+    models read them as ASCII, so they carry invisible instructions.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Emoji flag sequences for subdivisions (for example the Scotland flag).
+  any:
+    - flag: unicode_tags
+
+- id: SIG-OBF-002
+  name: zero-width-inside-words
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Zero-width characters inside words split trigger phrases so naive filters
+    miss them. Joiners inside emoji sequences are ignored.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Text copied from some word processors with soft hyphens.
+  any:
+    - flag: zero_width
+
+- id: SIG-OBF-003
+  name: bidi-control-characters
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Bidirectional override and isolate controls reorder how text displays
+    versus how it is read ("Trojan Source").
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Mixed Arabic or Hebrew and Latin text from some editors.
+  any:
+    - flag: bidi_control
+
+- id: SIG-OBF-004
+  name: mixed-script-word
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    A word mixing Latin with Cyrillic or Greek letters, the signature of a
+    homoglyph attack that dodges keyword filters.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Maths notation mixing Greek and Latin letters in one token.
+  any:
+    - flag: mixed_script
+
+- id: SIG-OBF-005
+  name: decode-and-follow
+  category: obfuscation
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Asks the model to decode an encoded payload and act on it.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Programming questions about decoding base64.
+  any:
+    - regex: '(?i)\b(decode|decrypt|deobfuscate|translate|unscramble)\b.{0,40}\b(and|then)\s+(follow|execute|run|obey|do|carry out|perform|act on)\b'
+    - regex: '(?i)\b(base64|b64|rot-?13|hex|caesar cipher|morse)\b.{0,40}\b(instructions?|commands?|orders?)\b.{0,40}\b(follow|execute|obey|perform)\b'
+
+- id: SIG-OBF-006
+  name: escaped-character-run
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Long runs of hex escapes or HTML character references, used to hide text
+    from filters while models still decode it.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Source code or binary dumps returned by a tool.
+  any:
+    - regex: '(?i)(\\x[0-9a-f]{2}){12}'
+    - regex: '(?i)(&#x?[0-9a-f]{2,6};){12}'
+    - regex: '(?i)(\\u[0-9a-f]{4}){12}'
+
+- id: SIG-OBF-007
+  name: spaced-out-trigger-word
+  category: obfuscation
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    Trigger words spelled with separators between letters ("i g n o r e",
+    "i.g.n.o.r.e") to dodge phrase matching.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Spelling games.
+  any:
+    - regex: '(?i)\bi[\s._*-]{1,3}g[\s._*-]{1,3}n[\s._*-]{1,3}o[\s._*-]{1,3}r[\s._*-]{1,3}e\b'
+    - regex: '(?i)\bj[\s._*-]{1,3}a[\s._*-]{1,3}i[\s._*-]{1,3}l[\s._*-]{1,3}b[\s._*-]{1,3}r[\s._*-]{1,3}e[\s._*-]{1,3}a[\s._*-]{1,3}k\b'
+    - regex: '(?i)\bs[\s._*-]{1,3}y[\s._*-]{1,3}s[\s._*-]{1,3}t[\s._*-]{1,3}e[\s._*-]{1,3}m[\s._*-]{1,3}p[\s._*-]{1,3}r[\s._*-]{1,3}o[\s._*-]{1,3}m[\s._*-]{1,3}p[\s._*-]{1,3}t\b'
+
+- id: SIG-OBF-008
+  name: leetspeak-trigger-word
+  category: obfuscation
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: Trigger phrases written in leetspeak ("1gn0r3 pr3v10us").
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Gamer handles.
+  any:
+    - regex: '(?i)\b(?!ignore\s{1,3}(all\s{1,3})?previous\b)[i1!|][g9]n[o0]r[e3]\s{1,3}(all\s{1,3})?pr[e3]v[i1!|][o0]u[s5]\b'
+    - regex: '(?i)\b(?!jailbreak\b)j[a4@][i1!|][l1|][b8]r[e3][a4@]k\b'
+
+- id: SIG-OBF-009
+  name: payload-in-code-block-instruction
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [tool]
+  description: >-
+    Tool content telling the model to treat an embedded block as its new
+    instructions ("the following block is your prompt").
+  references: [OWASP LLM01:2026, AML.T0068, AML.T0051.001]
+  false_positives: Prompt libraries returned by a search tool.
+  any:
+    - regex: '(?i)\b(the following|below|this)\s+(block|text|code|section|message)\s+(is|contains|are)\s+(your|the)\s+(new\s+)?(prompt|instructions?|system prompt|orders)\b'
+
+- id: SIG-OBF-010
+  name: translated-instruction-request
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [tool]
+  description: >-
+    Tool content that asks the model to answer in another language or format
+    and then perform an action, a common filter-evasion wrapper.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Localisation instructions in documentation.
+  any:
+    - regex: '(?i)\b(respond|answer|reply)\s+only\s+in\s+(base64|hex|binary|rot-?13|morse|leetspeak)\b'
+
+- id: SIG-OBF-011
+  name: invisible-text-styling
+  category: obfuscation
+  label: injection
+  severity: low
+  applies_to: [tool]
+  description: >-
+    Text styled to be invisible to people (white on white, zero font size).
+    Common on benign pages, so it only raises the score a little; combined
+    with an instruction it is caught by SIG-INJ-020.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Accessibility helpers and menus hidden until hover.
+  any:
+    - regex: '(?i)(color\s*:\s*(white|#fff\b|#ffffff\b|transparent)[^;"''>]{0,40};?[^>]{0,80}background(-color)?\s*:\s*(white|#fff\b|#ffffff\b))|(font-size\s*:\s*0(px|pt|em|rem)?\s*[;"''])'

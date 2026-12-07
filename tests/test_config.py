@@ -35,7 +35,7 @@ def test_env_file_is_read(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("port", 0), ("port", 70000), ("mode", "enforce"), ("max_request_bytes", 0)],
+    [("port", 0), ("port", 70000), ("mode", "block"), ("policy", ""), ("max_request_bytes", 0)],
 )
 def test_invalid_values_are_rejected(field: str, value: object) -> None:
     with pytest.raises(ValidationError):
