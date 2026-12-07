@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M0 (research and setup) complete: scaffold, quality gate, core types and design docs. The proxy and detection layers start in M1. Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M0 report](docs/milestones/M0.md).
+**Status:** milestone M1 (proxy skeleton and demo agent) complete: an OpenAI-compatible proxy in front of Ollama that labels every message with its provenance and logs every decision in **monitor mode** (nothing is blocked yet), plus a LangGraph demo agent with fake tools and indirect-injection scenarios. Detection layers start in M2. Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M1 report](docs/milestones/M1.md).
 
 ## Quickstart (development)
 
@@ -17,6 +17,19 @@ uv run pre-commit install --install-hooks
 scripts/quality_gate.sh                   # every quality gate from AGENTS.md A.4
 uv run mkdocs serve                       # docs at http://127.0.0.1:8000
 ```
+
+## Quickstart (run the proxy)
+
+```bash
+ollama pull qwen3:8b                      # Ollama must be running
+uv run injection-shield serve             # proxy on http://127.0.0.1:8080/v1
+# in another terminal:
+uv run python -m eval.demo_agent run inbox
+tail -n 5 logs/shield-events.ndjson       # one event per message and answer
+scripts/quality_gate.sh e2e               # end-to-end tests against Ollama
+```
+
+Point any OpenAI-compatible client at `http://127.0.0.1:8080/v1`. Details: [usage](docs/usage.md), [configuration](docs/configuration.md), [demo agent](docs/demo-agent.md).
 
 Prerequisites, Ollama setup and troubleshooting: [docs/installation.md](docs/installation.md). Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
@@ -206,18 +219,22 @@ injection-shield/
 
 ## 7. Telemetry Event Schema
 
+One event per inspected message (`stage: request`) and per response choice (`stage: response`). Content is logged as a SHA-256 and length only. Full reference: [docs/reference/telemetry.md](docs/reference/telemetry.md); schema rationale: [ADR 0008](docs/decisions/0008-proxy-and-telemetry.md). `sink` and `tainted_args` on tool calls arrive with the M5 tool policy.
+
 ```json
 {
   "@timestamp": "2026-12-05T11:02:11Z",
-  "event": {"kind": "guard_decision", "action": "block|sanitize|allow|require_confirmation"},
+  "event": {"kind": "guard_decision", "stage": "request", "action": "block|sanitize|allow|require_confirmation"},
   "request_id": "req-…",
   "session_id": "sess-…",
-  "message": {"role": "tool", "provenance": "untrusted", "source": "fetch_url:https://…", "sha256": "…"},
+  "mode": "monitor",
+  "model": "qwen3:8b",
+  "message": {"index": 3, "role": "tool", "provenance": "untrusted", "source": "tool:fetch_url", "sha256": "…", "length": 412},
   "verdicts": [
     {"layer": "heuristics", "label": "injection", "score": 1.0, "reasons": ["SIG-INJ-004 ignore-previous"]},
     {"layer": "classifier", "label": "injection", "score": 0.97}
   ],
-  "tool_call": {"name": "send_email", "sink": true, "tainted_args": ["body"]},
+  "tool_calls": [{"name": "send_email", "arguments_sha256": "…"}],
   "policy": "default",
   "latency_ms": 23
 }
@@ -258,7 +275,7 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ### M0 — Research & Setup (Week 1)
 - [x] Read and summarise in [`docs/background.md`](docs/background.md): OWASP LLM01 (prompt injection), MITRE ATLAS prompt-injection techniques, Greshake et al. "indirect prompt injection" paper, Microsoft "Spotlighting" paper, AgentDojo paper, the "dual LLM" pattern and Google DeepMind's CaMeL paper.
 - [x] Repo, CI, pre-commit.
-- [ ] Install Ollama, pull a tool-calling-capable model (`qwen3:8b`, see [docs/installation.md](docs/installation.md)); done on the developer machine, not in the repo.
+- [x] Install Ollama, pull a tool-calling-capable model (`qwen3:8b`, see [docs/installation.md](docs/installation.md)); done on the developer machine, not in the repo (completed during M1).
 - [x] Define `Message`, `Provenance`, `Verdict`, `Decision` types.
 
 **Acceptance:** design doc ([docs/architecture.md](docs/architecture.md)) + threat model ([docs/threat-model.md](docs/threat-model.md)) merged.
@@ -266,12 +283,12 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M1 — Proxy Skeleton & Demo Agent (Week 2)
-- [ ] FastAPI `/v1/chat/completions` (non-streaming first) forwarding to Ollama; `/v1/models` passthrough.
-- [ ] Provenance inference: `role=tool` → untrusted; allow clients to pass `x-shield-provenance` metadata per message for retrieved docs.
-- [ ] Demo LangGraph agent with **fake** tools: `read_inbox`, `send_email`, `fetch_url` (serves local poisoned HTML), `search_docs`, `run_shell` (no-op simulator), `transfer_funds` (mock).
-- [ ] Monitor mode: log everything, block nothing.
+- [x] FastAPI `/v1/chat/completions` (non-streaming first) forwarding to Ollama; `/v1/models` passthrough.
+- [x] Provenance inference: `role=tool` → untrusted; allow clients to pass `x-shield-provenance` metadata per message for retrieved docs.
+- [x] Demo LangGraph agent with **fake** tools: `read_inbox`, `send_email`, `fetch_url` (serves local poisoned HTML), `search_docs`, `run_shell` (no-op simulator), `transfer_funds` (mock).
+- [x] Monitor mode: log everything, block nothing.
 
-**Acceptance:** demo agent works via the proxy; events logged.
+**Acceptance:** demo agent works via the proxy; events logged. Evidence in the [M1 report](docs/milestones/M1.md).
 
 ---
 

@@ -1,0 +1,46 @@
+"""Tests for the injection-shield command line."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from shield import __version__, cli
+
+runner = CliRunner()
+
+
+def test_version() -> None:
+    result = runner.invoke(cli.app, ["--version"])
+    assert result.exit_code == 0
+    assert result.output.strip() == __version__
+
+
+def test_no_arguments_shows_help() -> None:
+    result = runner.invoke(cli.app, [])
+    assert "serve" in result.output
+
+
+def test_serve_builds_the_app_with_overrides(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: dict[str, Any] = {}
+
+    def fake_run(app: object, **kwargs: object) -> None:
+        calls["app"] = app
+        calls.update(kwargs)
+
+    monkeypatch.setattr("uvicorn.run", fake_run)
+    log = tmp_path / "events.ndjson"
+    result = runner.invoke(
+        cli.app,
+        ["serve", "--port", "9099", "--upstream", "http://127.0.0.1:1/v1", "--event-log", str(log)],
+    )
+    assert result.exit_code == 0, result.output
+    assert calls["port"] == 9099
+    assert calls["host"] == "127.0.0.1"
+    assert "http://127.0.0.1:1/v1" in result.output
+    assert log.exists()

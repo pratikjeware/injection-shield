@@ -7,9 +7,13 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Component | Module | Status |
 |---|---|---|
 | Core types (`Message`, `Provenance`, `Verdict`, `Decision`) | `shield/core/types.py` | **Built (M0)** |
-| OpenAI-compatible proxy | `shield/proxy/` | Planned (M1) |
-| Provenance inference, pipeline, aggregator, policy loader | `shield/core/` | Planned (M1) |
-| Telemetry (NDJSON events) | `shield/telemetry/` | Planned (M1) |
+| OpenAI-compatible proxy (non-streaming), monitor mode | `shield/proxy/app.py`, `upstream.py`, `schemas.py` | **Built (M1)** |
+| Provenance inference | `shield/proxy/provenance.py` | **Built (M1)** |
+| Settings and CLI | `shield/config.py`, `shield/cli.py` | **Built (M1)** |
+| Telemetry (NDJSON events, diagnostics) | `shield/telemetry/` | **Built (M1)** |
+| Demo agent with fake tools | `eval/demo_agent/` | **Built (M1)** |
+| Pipeline, aggregator, policy loader, `enforce` mode | `shield/core/` | Planned (M2) |
+| Streaming pass-through with output guard | `shield/proxy/streaming.py` | Planned (M5) |
 | Normaliser and signature engine | `shield/layers/normalizer.py`, `heuristics.py` | Planned (M2) |
 | ML classifier (ONNX) | `shield/layers/classifier.py` | Planned (M3) |
 | Spotlighting | `shield/layers/spotlight.py` | Planned (M4) |
@@ -86,6 +90,40 @@ sequenceDiagram
     end
     S->>S: Log NDJSON event with all verdicts
 ```
+
+## The proxy as built in M1
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client / agent
+    participant A as app.py (FastAPI)
+    participant P as provenance.py
+    participant L as Event sink (NDJSON)
+    participant U as upstream.py → Ollama
+    C->>A: POST /v1/chat/completions
+    A->>A: Read body (≤ max_request_bytes), parse_chat_request()
+    A->>P: infer_messages(messages)
+    P-->>A: Message(role, content, provenance, source) per message
+    A->>A: decide() → Decision(allow)  (no layers yet)
+    A->>L: one request event per message (hash, provenance, source)
+    A->>U: forward body without x-shield-* fields
+    U-->>A: chat completion (or upstream error, passed back as is)
+    A->>A: observe_response(): parse choices, tool calls (fail closed)
+    A->>L: one response event per choice
+    A-->>C: upstream body unchanged + x-shield-request-id
+```
+
+* **`schemas.py`** validates only what the shield needs (`model`,
+  `messages`, `stream`); all other OpenAI parameters pass through.
+* **`provenance.py`** applies the provenance rules and strips the
+  `x-shield-*` fields; see [Usage](usage.md#shield-specific-request-fields).
+* **`upstream.py`** wraps an injected `httpx2.AsyncClient`; transport
+  failures become HTTP 502/504 with safe messages.
+* **`telemetry/logger.py`** defines the event schema and the file sink
+  ([reference](reference/telemetry.md)).
+* `ChatHandler._decide()` is where the M2 pipeline plugs in. Choices behind
+  this design are in [ADR 0008](decisions/0008-proxy-and-telemetry.md).
 
 ## Decision model
 

@@ -56,9 +56,13 @@ nav:
   - Threat model: threat-model.md
   - Sandbox: sandbox.md
   - Installation: installation.md
+  - Usage: usage.md
+  - Configuration: configuration.md
+  - Demo agent: demo-agent.md
   - Development: development.md
   - Reference:
       - Core types: reference/core-types.md
+      - Telemetry events: reference/telemetry.md
   - Decisions:
       - decisions/index.md
       - "0001 Record architecture decisions": decisions/0001-record-architecture-decisions.md
@@ -68,5 +72,8 @@ nav:
       - "0005 MkDocs Material for documentation": decisions/0005-mkdocs-material.md
       - "0006 Sandbox for untrusted content": decisions/0006-sandbox-for-untrusted-content.md
       - "0007 MIT licence": decisions/0007-mit-licence.md
+      - "0008 Proxy and telemetry": decisions/0008-proxy-and-telemetry.md
+      - "0009 Demo agent": decisions/0009-demo-agent.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
+      - M1 Proxy skeleton and demo agent: milestones/M1.md

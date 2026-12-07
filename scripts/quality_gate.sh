@@ -6,6 +6,8 @@
 #   scripts/quality_gate.sh lint types # run only the named gates
 #
 # Gates: format lint types tests deps-unused audit bandit semgrep secrets docs
+# Extra gate, not run by default or in CI: e2e (needs a local Ollama serving
+# qwen3:8b; see docs/installation.md).
 #
 # CI calls this script gate by gate, so the commands here are the single
 # source of truth for what "green" means locally and in GitHub Actions.
@@ -22,7 +24,7 @@ run_gate() {
   case "$1" in
     format) uv run --frozen ruff format --check . ;;
     lint) uv run --frozen ruff check . ;;
-    types) uv run --frozen mypy --strict shield tests ;;
+    types) uv run --frozen mypy --strict shield tests eval ;;
     tests)
       uv run --frozen pytest -q --cov --cov-report=term-missing --cov-fail-under=85
       # The detection and scoring core carries a higher bar (AGENTS.md A.4).
@@ -36,15 +38,16 @@ run_gate() {
       uv export --frozen --all-groups --no-emit-project --format requirements-txt -q -o "$req"
       uv run --frozen pip-audit --strict --disable-pip --require-hashes -r "$req"
       ;;
-    bandit) uv run --frozen bandit -c pyproject.toml -r shield -ll ;;
+    bandit) uv run --frozen bandit -c pyproject.toml -r shield eval -ll ;;
     semgrep)
       uvx --from "semgrep==${SEMGREP_VERSION}" semgrep scan \
-        --config p/python --error --metrics off shield tests
+        --config p/python --error --metrics off shield tests eval
       ;;
     secrets) gitleaks git --redact --no-banner . ;;
     docs) uv run --frozen mkdocs build --strict ;;
+    e2e) uv run --frozen pytest -q -m e2e tests/e2e ;;
     *)
-      echo "unknown gate: $1 (expected one of: ${ALL_GATES[*]})" >&2
+      echo "unknown gate: $1 (expected one of: ${ALL_GATES[*]} e2e)" >&2
       return 2
       ;;
   esac

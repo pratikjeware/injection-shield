@@ -40,13 +40,13 @@ repos:
     hooks:
       - id: mypy
         name: mypy --strict
-        entry: uv run --frozen mypy --strict shield tests
+        entry: uv run --frozen mypy --strict shield tests eval
         language: system
         types: [python]
         pass_filenames: false
       - id: bandit
         name: bandit
-        entry: uv run --frozen bandit -c pyproject.toml -r shield -ll -q
+        entry: uv run --frozen bandit -c pyproject.toml -r shield eval -ll -q
         language: system
         types: [python]
         pass_filenames: false

@@ -27,3 +27,6 @@ site/
 .idea/
 .vscode/
 .DS_Store
+
+# Decision logs written by the proxy
+logs/

@@ -86,10 +86,10 @@ flowchart LR
 | **Spoofing** | Client marks attacker-controlled content as trusted to skip L2 | `Message` rejects `role=tool` with `provenance=trusted`; clients may only downgrade provenance (M0, enforced in core types) |
 | **Tampering** | Attacker edits policy, signatures or model files | Files are read-only in the container; model loaded only from ONNX or safetensors, never pickle; checksums recorded in the model card (M3, M7) |
 | **Tampering** | Malicious dependency or GitHub Action | Lockfile with hashes, `pip-audit`, actions pinned to commit SHAs, gitleaks (M0) |
-| **Repudiation** | A block or allow cannot be explained later | Every `Decision` that intervenes must carry a non-benign `Verdict`; NDJSON event log with request and session IDs (M0 types, M1 logging) |
-| **Information disclosure** | Event log becomes a store of the secrets and PII it was meant to protect | Log content hashes and matched rule IDs, not raw content, by default; redaction before logging (M1, M5) |
-| **Information disclosure** | Error messages echo upstream keys or request bodies | Typed errors with safe messages; upstream key only from environment (M1) |
-| **Denial of service** | Huge request bodies, deep JSON, long streams | Request size and message count limits, upstream timeouts (M1) |
+| **Repudiation** | A block or allow cannot be explained later | Every `Decision` that intervenes must carry a non-benign `Verdict`; NDJSON event log with request and session IDs (M0 types; logging built in M1) |
+| **Information disclosure** | Event log becomes a store of the secrets and PII it was meant to protect | Log content hashes and matched rule IDs, not raw content (built in M1); redaction of any logged values (M5) |
+| **Information disclosure** | Error messages echo upstream keys or request bodies | Typed errors with safe messages that never echo request input; upstream key only from settings (`SecretStr`) and never forwarded from clients (built in M1) |
+| **Denial of service** | Huge request bodies, deep JSON, long streams | Request body size (checked while reading), message count and session ID limits, upstream timeout (built in M1); streams (M5) |
 | **Denial of service** | Catastrophic regex backtracking in signatures (ReDoS) | Signature regexes reviewed and tested with adversarial long inputs; bounded input length per scan (M2) |
 | **Denial of service** | Classifier latency under load | ONNX int8 on CPU, p95 latency budget < 100 ms gated in CI (M3, M6) |
 | **Elevation of privilege** | Shield executes or evaluates content (for example decoding then running it) | Decoders only transform text; nothing from content is executed; untrusted samples only in the [sandbox](sandbox.md) |

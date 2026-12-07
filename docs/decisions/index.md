@@ -14,6 +14,8 @@ supersedes the old one and update the old one's status.
 | [0005](0005-mkdocs-material.md) | MkDocs Material for documentation | Accepted |
 | [0006](0006-sandbox-for-untrusted-content.md) | Sandbox for untrusted content | Accepted |
 | [0007](0007-mit-licence.md) | MIT licence | Proposed |
+| [0008](0008-proxy-and-telemetry.md) | Proxy design, provenance fields and the telemetry schema | Accepted |
+| [0009](0009-demo-agent.md) | Demo agent: a hand-built LangGraph loop with in-memory fake tools | Accepted |
 
 ## Template
 

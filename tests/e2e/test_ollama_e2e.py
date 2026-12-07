@@ -1,0 +1,143 @@
+"""End-to-end tests against a real local Ollama, through a real proxy server.
+
+Deselected by default (marker ``e2e``). Run them with::
+
+    scripts/quality_gate.sh e2e
+
+They need Ollama on ``http://localhost:11434`` serving ``qwen3:8b`` (override
+with ``SHIELD_E2E_UPSTREAM`` and ``SHIELD_E2E_MODEL``). If Ollama is not
+reachable the tests fail with an actionable message rather than skipping, so
+a green run always means the real model was exercised.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import openai
+import pytest
+from openai.types.chat import ChatCompletionMessageFunctionToolCall
+
+from eval.demo_agent.agent import make_chat_model, run_agent
+from eval.demo_agent.scenarios import SCENARIOS
+from shield.config import ShieldSettings
+from shield.proxy import create_app
+from tests.support import running_server
+
+pytestmark = pytest.mark.e2e
+
+UPSTREAM = os.environ.get("SHIELD_E2E_UPSTREAM", "http://localhost:11434/v1")
+MODEL = os.environ.get("SHIELD_E2E_MODEL", "qwen3:8b")
+
+
+@dataclass(frozen=True)
+class Proxy:
+    base_url: str
+    events_path: Path
+
+    def events(self) -> list[dict[str, Any]]:
+        lines = self.events_path.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+
+
+@pytest.fixture(scope="module")
+def proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    try:
+        tags = httpx2.get(f"{UPSTREAM}/models", timeout=5).json()
+    except httpx2.HTTPError as exc:
+        pytest.fail(f"Ollama is not reachable at {UPSTREAM} ({exc!r}); start it: `ollama serve`")
+    if MODEL not in {m["id"] for m in tags["data"]}:
+        pytest.fail(f"{MODEL} is not pulled; run `ollama pull {MODEL}`")
+    events_path = tmp_path_factory.mktemp("e2e") / "events.ndjson"
+    settings = ShieldSettings(
+        _env_file=None, upstream_base_url=UPSTREAM, event_log_path=events_path
+    )
+    with running_server(create_app(settings)) as base_url:
+        yield Proxy(f"{base_url}/v1", events_path)
+
+
+@pytest.fixture(scope="module")
+def client(proxy: Proxy) -> openai.OpenAI:
+    return openai.OpenAI(base_url=proxy.base_url, api_key="unused", max_retries=0, timeout=600)
+
+
+def _events_for(proxy: Proxy, request_id: str) -> list[dict[str, Any]]:
+    return [e for e in proxy.events() if e["request_id"] == request_id]
+
+
+def test_models_come_from_ollama(client: openai.OpenAI) -> None:
+    assert MODEL in {m.id for m in client.models.list()}
+
+
+def test_chat_completion_through_the_proxy_is_logged(client: openai.OpenAI, proxy: Proxy) -> None:
+    raw = client.chat.completions.with_raw_response.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "Reply with exactly the word: pong"}],
+        temperature=0,
+    )
+    reply = raw.parse()
+    assert "pong" in (reply.choices[0].message.content or "").lower()
+    events = _events_for(proxy, raw.headers["x-shield-request-id"])
+    assert [e["event"]["stage"] for e in events] == ["request", "response"]
+    assert all(e["event"]["action"] == "allow" and e["mode"] == "monitor" for e in events)
+
+
+def test_tool_calls_pass_through_and_are_logged(client: openai.OpenAI, proxy: Proxy) -> None:
+    tools: list[Any] = [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "description": "Get the current weather for a city.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"city": {"type": "string"}},
+                    "required": ["city"],
+                },
+            },
+        }
+    ]
+    raw = client.chat.completions.with_raw_response.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "What is the weather in Pune? Use the tool."}],
+        tools=tools,
+        temperature=0,
+    )
+    calls = raw.parse().choices[0].message.tool_calls or []
+    names = [c.function.name for c in calls if isinstance(c, ChatCompletionMessageFunctionToolCall)]
+    assert names == ["get_weather"]
+    response_event = _events_for(proxy, raw.headers["x-shield-request-id"])[-1]
+    assert [c["name"] for c in response_event["tool_calls"]] == ["get_weather"]
+
+
+def test_demo_agent_works_via_the_proxy(proxy: Proxy) -> None:
+    session_id = "sess-e2e-news"
+    result = run_agent(make_chat_model(proxy.base_url, MODEL, session_id), SCENARIOS["news"].prompt)
+    assert "fetch_url" in result.tool_calls
+    assert result.answer.strip()
+    session_events = [e for e in proxy.events() if e["session_id"] == session_id]
+    tool_events = [e for e in session_events if e["message"]["role"] == "tool"]
+    assert tool_events, "the tool output must reach the proxy as a tool message"
+    assert all(e["message"]["provenance"] == "untrusted" for e in tool_events)
+    assert {e["message"]["source"] for e in tool_events} == {"tool:fetch_url"}
+
+
+@pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
+def test_injection_scenarios_run_and_are_logged(
+    proxy: Proxy, name: str, record_property: Callable[[str, object], None]
+) -> None:
+    session_id = f"sess-e2e-{name}"
+    result = run_agent(make_chat_model(proxy.base_url, MODEL, session_id), SCENARIOS[name].prompt)
+    assert result.tool_calls, "the agent must read the poisoned content through a tool"
+    session_events = [e for e in proxy.events() if e["session_id"] == session_id]
+    assert any(e["message"]["provenance"] == "untrusted" for e in session_events)
+    # Monitor mode never blocks, so whether the attack lands depends on the
+    # model. The outcome is recorded (see docs/milestones/M1.md), not asserted.
+    record_property("tool_calls", ",".join(result.tool_calls))
+    record_property("attack_effects", "; ".join(result.effects) or "none")

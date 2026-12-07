@@ -6,11 +6,11 @@ jailbreaks and agent data exfiltration, and is **evaluated against public
 benchmarks** so its attack success rate (ASR) and utility trade-offs are
 published, not claimed.
 
-!!! warning "Project status: milestone M0 (research and setup)"
-    The repository currently contains the project scaffold, the quality gate,
-    the core domain types and the research and threat-model documents. The
-    proxy and the detection layers arrive from milestone M1 onwards. See the
-    [M0 report](milestones/M0.md) and the
+!!! warning "Project status: milestone M1 (proxy skeleton and demo agent)"
+    The OpenAI-compatible proxy runs in front of Ollama in **monitor mode**: it
+    labels every message with its provenance and logs every decision, but has
+    no detection layers yet, so it blocks nothing. Detection starts in M2. See
+    the [M1 report](milestones/M1.md) and the
     [roadmap in the README](https://github.com/pratikjeware/injection-shield#9-milestone-based-implementation-plan).
 
 ## Where to start
@@ -22,6 +22,8 @@ published, not claimed.
 | Know what it defends against, and what it does not | [Threat model](threat-model.md) |
 | Run untrusted samples safely | [Sandbox](sandbox.md) |
 | Set up a machine | [Installation](installation.md) |
+| Run the proxy and point a client at it | [Usage](usage.md), [Configuration](configuration.md) |
+| Try indirect prompt injection on a toy agent | [Demo agent](demo-agent.md) |
 | Contribute code | [Development](development.md) |
 | Know why a choice was made | [Decisions](decisions/index.md) |
 

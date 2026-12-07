@@ -1,7 +1,7 @@
 # Installation
 
-At milestone M0 InjectionShield is a library scaffold: installing it gives
-you the core types and the development toolchain. The proxy arrives in M1.
+At milestone M1 InjectionShield is an OpenAI-compatible proxy in monitor
+mode, plus the core types, a demo agent and the development toolchain.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ you the core types and the development toolchain. The proxy arrives in M1.
 | Python | 3.12 (the project pins `>=3.12,<3.13`) | Everything |
 | [uv](https://docs.astral.sh/uv/) | 0.13.13 | Environments, lockfile, running tools |
 | Git | 2.40 or newer | Source control, pre-commit |
-| [Ollama](https://ollama.com/download) | current release | Upstream LLM from M1 onwards |
+| [Ollama](https://ollama.com/download) | 0.x current release | Upstream LLM for the proxy, the demo agent and the e2e tests |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | 8.30.1 | Local secrets gate (optional locally, always in CI) |
 | Docker (Colima on macOS) | current release | The [sandbox](sandbox.md) from M1 onwards |
 
@@ -21,8 +21,8 @@ uv downloads Python 3.12 for you if it is not installed.
 ```bash
 git clone https://github.com/pratikjeware/injection-shield.git
 cd injection-shield
-uv sync --locked                 # creates .venv with runtime, dev and docs tools
-uv run python -c "import shield; print(shield.__version__)"
+uv sync --locked                 # creates .venv with runtime, dev, docs and demo tools
+uv run injection-shield --version
 ```
 
 Expected output:
@@ -76,3 +76,7 @@ You should see a JSON list containing `qwen3:8b`. Record the model digest
 | `curl: (7) Failed to connect to localhost port 11434` | Ollama is not running. Start the app (macOS) or `ollama serve` (Linux). |
 | The model answers but never calls tools | The model lacks the `tools` capability. Pick one tagged `tools` on ollama.com. |
 | `gitleaks: command not found` when running the full gate | Install gitleaks 8.30.1 or run the other gates; CI always runs the secrets scan. |
+| Proxy answers `502 upstream_unreachable` | Ollama is not running or `SHIELD_UPSTREAM_BASE_URL` is wrong. Check `curl http://localhost:11434/v1/models`. |
+| Proxy answers `504 upstream_timeout` | The model took longer than `SHIELD_UPSTREAM_TIMEOUT_S` (default 300 s). The first call after `ollama pull` loads the model into memory and is slow. |
+| `address already in use` on start | Another process holds port 8080. Use `--port 9090`. |
+| Client error `streaming_not_supported` | Set `stream=False` in the client; streaming arrives in M5. |

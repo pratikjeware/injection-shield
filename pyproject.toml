@@ -16,17 +16,31 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "fastapi>=0.165.2",
+    "httpx2>=2.18.0",
     "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16.4",
+    "typer>=0.29.3",
+    "uvicorn>=0.55.0",
 ]
+
+[project.scripts]
+injection-shield = "shield.cli:app"
 
 [project.urls]
 Repository = "https://github.com/pratikjeware/injection-shield"
 
 [dependency-groups]
+demo = [
+    "langchain-core>=1.9.1",
+    "langchain-openai>=1.8.7",
+    "langgraph>=1.2.25",
+]
 dev = [
     "bandit>=1.9",
     "deptry>=0.25",
     "mypy>=2.4",
+    "openai>=3.65.0",
     "pip-audit>=2.10",
     "pre-commit>=4.7",
     "pytest>=9.2",
@@ -43,7 +57,7 @@ requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv]
-default-groups = ["dev", "docs"]
+default-groups = ["dev", "docs", "demo"]
 
 [tool.uv.build-backend]
 # README section 6 uses a flat layout with the import package named `shield`.
@@ -106,13 +120,16 @@ warn_required_dynamic_aliases = true
 # -------------------------------------------------------------- pytest ----
 [tool.pytest.ini_options]
 minversion = "9.0"
-testpaths = ["tests", "shield"]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
+testpaths = ["tests", "shield", "eval"]
+# End-to-end tests need a running Ollama with qwen3:8b; they are deselected by
+# default and run with `scripts/quality_gate.sh e2e` (pytest -m e2e).
+addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules", "-m", "not e2e"]
+markers = ["e2e: needs a local Ollama serving qwen3:8b (deselected by default)"]
 xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source = ["shield"]
+source = ["shield", "eval"]
 branch = true
 
 [tool.coverage.report]
@@ -126,4 +143,10 @@ exclude_dirs = ["tests", ".venv"]
 
 # ------------------------------------------------------------- deptry ----
 [tool.deptry]
-known_first_party = ["shield"]
+known_first_party = ["shield", "eval"]
+
+[tool.deptry.per_rule_ignores]
+# eval/ is development tooling that is not shipped in the wheel (the build
+# backend packages only `shield`). Its imports therefore come from the `demo`
+# dependency group, which deptry counts as "dev". See ADR 0009.
+DEP004 = ["langchain_core", "langchain_openai", "langgraph"]

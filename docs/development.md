@@ -23,8 +23,15 @@ with coverage.
 ```text
 injection-shield/
 ├── shield/                 # the Python package (import name: shield)
-│   └── core/types.py       # Message, Provenance, Verdict, Decision
-├── tests/                  # mirrors shield/; pytest
+│   ├── core/types.py       # Message, Provenance, Verdict, Decision
+│   ├── proxy/              # FastAPI app, provenance, request schema, upstream client
+│   ├── telemetry/          # NDJSON event log and diagnostic logging
+│   ├── config.py           # typed settings (SHIELD_* env vars)
+│   └── cli.py              # `injection-shield` command
+├── eval/demo_agent/        # LangGraph demo agent with fake tools (not shipped)
+├── tests/                  # mirrors shield/ and eval/; pytest
+│   ├── support.py          # MemorySink, FakeUpstream, running_server()
+│   └── e2e/                # real-Ollama tests, deselected by default
 ├── docs/                   # this site (MkDocs Material)
 │   └── decisions/          # Architecture Decision Records
 ├── scripts/quality_gate.sh # every quality gate, used by CI and locally
@@ -52,13 +59,18 @@ scripts/quality_gate.sh lint types      # selected gates
 | `format` | `ruff format --check .` | clean |
 | `lint` | `ruff check .` (includes complexity ≤ 10, docstrings, bandit rules) | 0 errors |
 | `types` | `mypy --strict shield tests` with the Pydantic plugin | 0 errors |
-| `tests` | `pytest` with doctests and branch coverage | 100% pass, ≥ 85% overall, ≥ 95% on `shield/core` |
+| `tests` | `pytest` with doctests and branch coverage, including the OpenAI contract tests and the p95 latency benchmark | 100% pass, ≥ 85% overall (`shield` and `eval`), ≥ 95% on `shield/core` |
 | `deps-unused` | `deptry .` | no unused or missing dependencies |
 | `audit` | `pip-audit` on the hashed lockfile export | 0 known vulnerabilities |
 | `bandit` | `bandit -r shield -ll` | 0 medium or high findings |
 | `semgrep` | `semgrep scan --config p/python --error` (pinned version via `uvx`) | 0 findings |
 | `secrets` | `gitleaks git` over the full history | 0 findings |
 | `docs` | `mkdocs build --strict` | 0 warnings |
+
+One extra gate is not part of the default run or CI because it needs a
+local model: `scripts/quality_gate.sh e2e` runs `tests/e2e/` (marker `e2e`)
+against Ollama serving `qwen3:8b` through a real proxy server. It fails, rather
+than skips, when Ollama is unreachable.
 
 `semgrep` downloads its rules from the Semgrep registry and `secrets` needs
 the gitleaks binary (see [Installation](installation.md)). Pytest runs with
@@ -98,6 +110,18 @@ bug, record why in an ADR.
 4. Add tests for valid values, each invariant violation and JSON round-trip.
 5. Document it on the [core types](reference/core-types.md) page.
 
+## Testing the proxy
+
+* Unit and contract tests build the app with
+  `create_app(settings, transport=FakeUpstream().transport, sink=MemorySink())`
+  from `tests/support.py`, so no network is used and every event is
+  inspectable.
+* `tests/proxy/test_openai_contract.py` runs the app in a real uvicorn
+  server (`running_server()`) and talks to it with the official OpenAI SDK.
+* `tests/proxy/test_latency.py` asserts the p95 added latency budget
+  (< 100 ms) from AGENTS.md.
+
+Guides for adding the demo agent's tools are in [Demo agent](demo-agent.md#adding-a-tool-or-scenario).
 Guides for adding signatures, layers and defenses are added with the
 milestones that introduce them (M2 onwards).
 
