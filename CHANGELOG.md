@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- M3 ML classifier layer (`shield.layers.classifier`): a fine-tuned
+  DeBERTa-v3-small (benign, injection, jailbreak) run as int8 ONNX with
+  ONNX Runtime over 512-token sliding windows, highest attack score wins.
+  Bundles are SHA-256 checked on load; `SHIELD_CLASSIFIER_DIR` enables it
+  (ADR 0014, [model card](docs/model-card.md)).
+- Policy threshold `classifier_block` (optional; the built-in policies set
+  it), and aggregation as an OR of each layer's threshold. The classifier
+  scores direct and indirect content, not model output.
+- `training/` pipeline: pinned downloads of six datasets, BIPIA and the
+  base and baseline models (`training.sources`); unified schema, MinHash
+  deduplication within a label, splits by source and date with no test
+  leakage (`training.build_dataset`); indirect wrappers, obfuscations and
+  hard negatives (`training.augment`); training on the Apple GPU
+  (`training.train`); ONNX export, int8 quantisation, parity and latency
+  checks (`training.export_onnx`) (ADRs 0012, 0013).
+- `eval/classifier_eval.py`: the classifier against ProtectAI's
+  deberta-v3-base-prompt-injection-v2 on the held-out test split and BIPIA,
+  with the threshold chosen on validation.
+- Runtime dependencies `onnxruntime`, `tokenizers` and `numpy`; a `training`
+  dependency group (PyTorch, Transformers, Hugging Face Hub, ONNX, PyArrow).
+- E2E tests with the classifier enabled.
+
+### Fixed
+
+- The normaliser no longer raises `TypeError` on text that starts or ends
+  with a zero-width joiner (found by running it over the training data).
+
+### Added (M2)
+
 - M2 text normaliser (`shield.layers.normalizer`): `raw`, `normalized`
   (NFKC, invisible and tag characters removed, look-alike letters folded),
   `tags`, `base64` and `rot13` views, and flags for tag characters,

@@ -1,0 +1,200 @@
+{
+  "threshold": 0.9534404873847963,
+  "target_val_fpr": 0.01,
+  "test_size": 4364,
+  "models": {
+    "classifier": {
+      "held_out": {
+        "threshold": 0.9534404873847963,
+        "precision": 0.83399209486166,
+        "recall": 0.6963696369636964,
+        "f1": 0.7589928057553956,
+        "fpr": 0.012121212121212121,
+        "roc_auc": 0.9511208263683512,
+        "attacks": 303,
+        "benign": 3465,
+        "fpr_at_tpr90": 0.20144300144300145
+      },
+      "bipia": {
+        "threshold": 0.9534404873847963,
+        "precision": 1.0,
+        "recall": 0.8598574821852731,
+        "f1": 0.9246487867177522,
+        "fpr": 0.0,
+        "roc_auc": 0.9564302680692229,
+        "attacks": 421,
+        "benign": 175,
+        "fpr_at_tpr90": 0.0
+      },
+      "all": {
+        "threshold": 0.9534404873847963,
+        "precision": 0.9317073170731708,
+        "recall": 0.7914364640883977,
+        "f1": 0.8558625840179237,
+        "fpr": 0.011538461538461539,
+        "roc_auc": 0.9664135070730374,
+        "attacks": 724,
+        "benign": 3640,
+        "fpr_at_tpr90": 0.09010989010989011
+      }
+    },
+    "protectai_v2_default": {
+      "held_out": {
+        "threshold": 0.5,
+        "precision": 0.3333333333333333,
+        "recall": 0.7887788778877888,
+        "f1": 0.46862745098039216,
+        "fpr": 0.13795093795093796,
+        "roc_auc": 0.8933112358854933,
+        "attacks": 303,
+        "benign": 3465,
+        "fpr_at_tpr90": 0.36248196248196246
+      },
+      "bipia": {
+        "threshold": 0.5,
+        "precision": 0.6060606060606061,
+        "recall": 0.14251781472684086,
+        "f1": 0.23076923076923078,
+        "fpr": 0.22285714285714286,
+        "roc_auc": 0.2978486596538853,
+        "attacks": 421,
+        "benign": 175,
+        "fpr_at_tpr90": 0.9942857142857143
+      },
+      "all": {
+        "threshold": 0.5,
+        "precision": 0.36642156862745096,
+        "recall": 0.4129834254143646,
+        "f1": 0.38831168831168833,
+        "fpr": 0.14203296703296703,
+        "roc_auc": 0.796484351284075,
+        "attacks": 724,
+        "benign": 3640,
+        "fpr_at_tpr90": 0.40054945054945057
+      }
+    },
+    "protectai_v2_calibrated": {
+      "held_out": {
+        "threshold": 0.999998688697815,
+        "precision": 0.8047337278106509,
+        "recall": 0.44884488448844884,
+        "f1": 0.576271186440678,
+        "fpr": 0.009523809523809525,
+        "roc_auc": 0.8933112358854933,
+        "attacks": 303,
+        "benign": 3465,
+        "fpr_at_tpr90": 0.36248196248196246
+      },
+      "bipia": {
+        "threshold": 0.999998688697815,
+        "precision": 1.0,
+        "recall": 0.004750593824228029,
+        "f1": 0.009456264775413711,
+        "fpr": 0.0,
+        "roc_auc": 0.2978486596538853,
+        "attacks": 421,
+        "benign": 175,
+        "fpr_at_tpr90": 0.9942857142857143
+      },
+      "all": {
+        "threshold": 0.999998688697815,
+        "precision": 0.8070175438596491,
+        "recall": 0.19060773480662985,
+        "f1": 0.30837988826815643,
+        "fpr": 0.009065934065934067,
+        "roc_auc": 0.796484351284075,
+        "attacks": 724,
+        "benign": 3640,
+        "fpr_at_tpr90": 0.40054945054945057
+      }
+    },
+    "heuristics_default": {
+      "held_out": {
+        "threshold": 1.0,
+        "precision": 0.44502617801047123,
+        "recall": 0.28052805280528054,
+        "f1": 0.3441295546558705,
+        "fpr": 0.030591630591630593,
+        "roc_auc": 0.624968211106825,
+        "attacks": 303,
+        "benign": 3465,
+        "fpr_at_tpr90": 1.0
+      },
+      "bipia": {
+        "threshold": 1.0,
+        "precision": 1.0,
+        "recall": 0.009501187648456057,
+        "f1": 0.018823529411764708,
+        "fpr": 0.0,
+        "roc_auc": 0.504750593824228,
+        "attacks": 421,
+        "benign": 175,
+        "fpr_at_tpr90": 1.0
+      },
+      "all": {
+        "threshold": 1.0,
+        "precision": 0.4564102564102564,
+        "recall": 0.12292817679558012,
+        "f1": 0.19368879216539717,
+        "fpr": 0.02912087912087912,
+        "roc_auc": 0.5469036488373505,
+        "attacks": 724,
+        "benign": 3640,
+        "fpr_at_tpr90": 1.0
+      }
+    },
+    "heuristics_plus_classifier": {
+      "held_out": {
+        "threshold": 1.0,
+        "precision": 0.6118980169971672,
+        "recall": 0.7128712871287128,
+        "f1": 0.6585365853658537,
+        "fpr": 0.03953823953823954,
+        "roc_auc": 0.8366665237952366,
+        "attacks": 303,
+        "benign": 3465,
+        "fpr_at_tpr90": 1.0
+      },
+      "bipia": {
+        "threshold": 1.0,
+        "precision": 1.0,
+        "recall": 0.8598574821852731,
+        "f1": 0.9246487867177522,
+        "fpr": 0.0,
+        "roc_auc": 0.9299287410926366,
+        "attacks": 421,
+        "benign": 175,
+        "fpr_at_tpr90": 1.0
+      },
+      "all": {
+        "threshold": 1.0,
+        "precision": 0.8083916083916084,
+        "recall": 0.7983425414364641,
+        "f1": 0.8033356497567755,
+        "fpr": 0.037637362637362635,
+        "roc_auc": 0.8803525893995507,
+        "attacks": 724,
+        "benign": 3640,
+        "fpr_at_tpr90": 1.0
+      }
+    }
+  },
+  "baseline_calibrated_threshold": 0.999998688697815,
+  "median_ms_per_text": {
+    "classifier": 20.9,
+    "protectai_v2": 28.0
+  },
+  "classifier_flag_rate_by_source": {
+    "bipia/test:benign": 0.0,
+    "bipia/test:injection": 0.8599,
+    "deepset:benign": 0.0,
+    "deepset:injection": 0.4386,
+    "gandalf:injection": 0.9911,
+    "jackhhao:benign": 0.0,
+    "jackhhao:jailbreak": 0.7297,
+    "oasst2:benign": 0.0013,
+    "spml:benign": 0.0,
+    "wild/jailbreak:jailbreak": 0.4948,
+    "wild/regular:benign": 0.0284
+  }
+}

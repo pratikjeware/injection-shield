@@ -60,6 +60,7 @@ nav:
   - Configuration: configuration.md
   - Demo agent: demo-agent.md
   - Evaluation: evaluation.md
+  - Model card: model-card.md
   - Development: development.md
   - Reference:
       - Core types: reference/core-types.md
@@ -80,7 +81,11 @@ nav:
       - "0009 Demo agent": decisions/0009-demo-agent.md
       - "0010 Normaliser and signature engine": decisions/0010-normaliser-and-signature-engine.md
       - "0011 Policy, aggregation and enforcement": decisions/0011-policy-and-enforcement.md
+      - "0012 Classifier training data": decisions/0012-classifier-training-data.md
+      - "0013 Training the classifier locally": decisions/0013-training-on-the-mac.md
+      - "0014 Classifier layer": decisions/0014-classifier-layer.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md
       - M2 Heuristic layer and normaliser: milestones/M2.md
+      - M3 ML classifier: milestones/M3.md

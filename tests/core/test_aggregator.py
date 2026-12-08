@@ -39,9 +39,50 @@ def test_no_verdicts_is_allow() -> None:
     assert aggregate([], DEFAULT, Context.OUTPUT) == Decision(action=Action.ALLOW)
 
 
-def test_other_layers_do_not_trigger_the_heuristics_threshold() -> None:
-    verdict = _verdict(1.0, layer=Layer.CLASSIFIER)
-    assert aggregate([verdict], DEFAULT, Context.DIRECT).action is Action.ALLOW
+def _with_thresholds(**thresholds: float) -> Policy:
+    return Policy.model_validate(
+        {
+            "name": "custom",
+            "description": "Thresholds under test.",
+            "thresholds": thresholds,
+            "on_direct_injection": "block",
+            "on_indirect_injection": "block",
+            "on_output_exfiltration": "block",
+        },
+        strict=False,
+    )
+
+
+def test_layers_without_a_threshold_do_not_trigger() -> None:
+    policy = _with_thresholds(heuristics_block=0.5)
+    for layer in (Layer.CLASSIFIER, Layer.LLM_JUDGE):
+        assert aggregate([_verdict(1.0, layer=layer)], policy, Context.DIRECT).action is (
+            Action.ALLOW
+        )
+
+
+def test_classifier_verdict_at_its_threshold_triggers() -> None:
+    policy = _with_thresholds(heuristics_block=0.9, classifier_block=0.8)
+    assert aggregate([_verdict(0.8, layer=Layer.CLASSIFIER)], policy, Context.DIRECT).action is (
+        Action.BLOCK
+    )
+    assert aggregate([_verdict(0.79, layer=Layer.CLASSIFIER)], policy, Context.DIRECT).action is (
+        Action.ALLOW
+    )
+
+
+def test_either_layer_reaching_its_threshold_triggers() -> None:
+    policy = _with_thresholds(heuristics_block=0.9, classifier_block=0.8)
+    weak = [_verdict(0.6), _verdict(0.7, layer=Layer.CLASSIFIER)]
+    assert aggregate(weak, policy, Context.INDIRECT).action is Action.ALLOW
+    strong = [_verdict(0.6), _verdict(0.95, layer=Layer.CLASSIFIER)]
+    assert aggregate(strong, policy, Context.INDIRECT).action is Action.BLOCK
+
+
+def test_benign_classifier_verdict_never_triggers() -> None:
+    policy = _with_thresholds(heuristics_block=0.9, classifier_block=0.5)
+    benign = Verdict(score=0.49, label=Label.BENIGN, layer=Layer.CLASSIFIER)
+    assert aggregate([benign], policy, Context.DIRECT).action is Action.ALLOW
 
 
 def test_the_policy_decides_the_action_per_context() -> None:

@@ -17,6 +17,7 @@ lists every setting with its default; a test keeps it in step with the code.
 | `SHIELD_MODE` | `monitor`, `enforce` | `monitor` | `monitor` logs every decision, including the action the shield *would* take, and forwards traffic unchanged. `enforce` carries the action out: blocked requests never reach the model and blocked answers are replaced ([ADR 0011](decisions/0011-policy-and-enforcement.md)). |
 | `SHIELD_POLICY` | built-in name or path | `default` | Policy that turns verdict scores into actions: `default`, `strict`, or a YAML file ([policy reference](reference/policies.md)). An unknown name or invalid file stops start-up with an error. |
 | `SHIELD_SIGNATURES_DIR` | directory path | unset | Directory of signature YAML files that **replaces** the built-in set ([signature reference](reference/signatures.md)). Unset uses the built-in signatures. |
+| `SHIELD_CLASSIFIER_DIR` | directory path | unset | Classifier bundle (`model.onnx`, `tokenizer.json`, `classifier.json`) that adds the ML classifier layer ([model card](model-card.md)). Unset runs heuristics only. A missing or corrupt bundle stops start-up. |
 | `SHIELD_MAX_REQUEST_BYTES` | int > 0 | `4194304` (4 MiB) | Largest request body. Larger bodies get HTTP 413 before they are fully read. |
 | `SHIELD_MAX_MESSAGES` | int > 0 | `256` | Most messages per chat request; more gets HTTP 400 `too_many_messages`. |
 | `SHIELD_EVENT_LOG_PATH` | path | `logs/shield-events.ndjson` | NDJSON decision log ([schema](reference/telemetry.md)). Parent directories are created. CLI: `--event-log` |

@@ -24,7 +24,7 @@ with coverage.
 injection-shield/
 ├── shield/                 # the Python package (import name: shield)
 │   ├── core/               # types, policy loader, aggregator, pipeline
-│   ├── layers/             # normaliser, signature engine, catalogue
+│   ├── layers/             # normaliser, signature engine, catalogue, classifier
 │   ├── signatures/         # built-in YAML signatures (package data)
 │   ├── policies/           # built-in YAML policies (package data)
 │   ├── proxy/              # FastAPI app, provenance, request schema, upstream client
@@ -34,10 +34,16 @@ injection-shield/
 ├── eval/demo_agent/        # LangGraph demo agent with fake tools (not shipped)
 ├── eval/datasets/          # dataset downloaders, handcrafted set; external/ is git-ignored
 ├── eval/heuristics_eval.py # precision, recall and FPR of the signatures
+├── eval/classifier_eval.py # the classifier against the ProtectAI baseline
+├── training/               # dataset build, augmentation, training, ONNX export (not shipped)
+│   └── data/               # downloaded and processed data (git-ignored)
+├── models/                 # base models, checkpoints, ONNX bundles (git-ignored)
+├── stubs/                  # minimal type stubs for untyped dependencies (onnxruntime)
 ├── eval/results/           # committed evaluation results
 ├── tests/                  # mirrors shield/ and eval/; pytest
 │   ├── signatures/         # positive and negative strings for every signature
-│   ├── support.py          # MemorySink, FakeUpstream, running_server()
+│   ├── support.py          # MemorySink, FakeUpstream, running_server(), fixed-logit classifier
+│   ├── tiny_model.py       # a tiny random DeBERTa-v2 for training and export tests
 │   └── e2e/                # real-Ollama tests, deselected by default
 ├── docs/                   # this site (MkDocs Material)
 │   └── decisions/          # Architecture Decision Records
@@ -155,6 +161,32 @@ like any other change.
 
 Do not tune rules on the deepset **test** split: it is the held-out measure
 ([Evaluation](evaluation.md)).
+
+## Retraining the classifier
+
+The classifier is reproducible from pinned sources (ADRs
+[0012](decisions/0012-classifier-training-data.md),
+[0013](decisions/0013-training-on-the-mac.md)). Downloads and outputs stay
+in git-ignored `training/data/` and `models/`.
+
+```bash
+uv run python -m training.sources        # pinned datasets, BIPIA files, base and baseline models
+uv run python -m training.build_dataset  # train/val/test.jsonl and stats.json
+uv run python -m training.train          # about 1.5 h on an Apple M-series GPU
+uv run python -m training.export_onnx    # int8 bundle in models/classifier/onnx
+uv run python -m eval.classifier_eval    # metrics and threshold, eval/results/classifier.json
+```
+
+On a 16 GB Mac, set `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.7` and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.5` for the training step, so a memory
+spike fails fast instead of swapping. After retraining, update the
+`classifier_block` thresholds in `shield/policies/` from the new evaluation
+and the [model card](model-card.md). Never choose a threshold on the test
+split: `eval.classifier_eval` picks it on validation.
+
+Tests never download anything: `tests/tiny_model.py` builds a two-layer
+DeBERTa-v2 with random weights, which exercises training, export,
+quantisation and the shield's classifier layer in seconds.
 
 ## Building the docs
 

@@ -18,10 +18,13 @@ classifiers = [
 dependencies = [
     "fastapi>=0.165.2",
     "httpx2>=2.18.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.4",
     "regex>=2026.12.2",
+    "tokenizers>=0.23.3",
     "typer>=0.29.3",
     "uvicorn>=0.55.0",
 ]
@@ -55,13 +58,34 @@ docs = [
     "mkdocs>=1.6.1,<2",
     "mkdocs-material>=9.8",
 ]
+training = [
+    "huggingface-hub>=2.6.0",
+    "onnx>=1.23.2",
+    "protobuf>=7.36.2",
+    "pyarrow>=26.0.1",
+    "pyarrow-stubs>=20.0.0.20260819",
+    "sentencepiece>=0.2.3",
+    "torch>=2.15.0",
+    "transformers>=5.27.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv]
-default-groups = ["dev", "docs", "demo"]
+default-groups = ["dev", "docs", "demo", "training"]
+
+# CI runs on Linux without a GPU: take torch from PyTorch's CPU-only index
+# there, so the training code is type-checked and tested without CUDA
+# downloads. macOS keeps the PyPI wheel, which supports Apple's MPS GPU.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.uv.build-backend]
 # README section 6 uses a flat layout with the import package named `shield`.
@@ -107,13 +131,19 @@ max-statements = 50
 # Tests: `assert` is how pytest checks (S101); literal expected values are the
 # point of a test (PLR2004); test names document intent, so per-test
 # docstrings would only repeat them (D1xx).
-"tests/**" = ["S101", "PLR2004", "D100", "D101", "D102", "D103", "D104"]
+"tests/**" = ["S101", "PLR2004", "S311", "D100", "D101", "D102", "D103", "D104"]
+# Training: seeded `random.Random` is used for reproducible shuffling and
+# augmentation, never for anything security-relevant (S311); the same holds
+# for the tests above.
+"training/**" = ["S311"]
 
 # ---------------------------------------------------------------- mypy ----
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+# Local stubs for untyped dependencies (onnxruntime).
+mypy_path = "stubs"
 warn_unreachable = true
 
 [tool.pydantic-mypy]
@@ -124,7 +154,7 @@ warn_required_dynamic_aliases = true
 # -------------------------------------------------------------- pytest ----
 [tool.pytest.ini_options]
 minversion = "9.0"
-testpaths = ["tests", "shield", "eval"]
+testpaths = ["tests", "shield", "eval", "training"]
 # End-to-end tests need a running Ollama with qwen3:8b; they are deselected by
 # default and run with `scripts/quality_gate.sh e2e` (pytest -m e2e).
 addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules", "-m", "not e2e"]
@@ -133,7 +163,7 @@ xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source = ["shield", "eval"]
+source = ["shield", "eval", "training"]
 branch = true
 
 [tool.coverage.report]
@@ -147,10 +177,19 @@ exclude_dirs = ["tests", ".venv"]
 
 # ------------------------------------------------------------- deptry ----
 [tool.deptry]
-known_first_party = ["shield", "eval"]
+known_first_party = ["shield", "eval", "training"]
 
 [tool.deptry.per_rule_ignores]
-# eval/ is development tooling that is not shipped in the wheel (the build
-# backend packages only `shield`). Its imports therefore come from the `demo`
-# dependency group, which deptry counts as "dev". See ADR 0009.
-DEP004 = ["langchain_core", "langchain_openai", "langgraph"]
+# eval/ and training/ are development tooling that is not shipped in the
+# wheel (the build backend packages only `shield`). Their imports therefore
+# come from the `demo` and `training` dependency groups, which deptry counts
+# as "dev". See ADR 0009 and ADR 0013.
+DEP004 = [
+    "langchain_core",
+    "langchain_openai",
+    "langgraph",
+    "huggingface_hub",
+    "pyarrow",
+    "torch",
+    "transformers",
+]

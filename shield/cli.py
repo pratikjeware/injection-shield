@@ -29,6 +29,7 @@ from shield import __version__
 from shield.config import ShieldSettings
 from shield.core.policy import PolicyError
 from shield.layers.catalogue import render_catalogue
+from shield.layers.classifier import ClassifierError
 from shield.layers.heuristics import SignatureEngine, SignatureError
 from shield.proxy import create_app
 from shield.telemetry import configure_logging
@@ -88,7 +89,7 @@ def serve(
     configure_logging(settings.log_level, settings.log_format)
     try:
         proxy = create_app(settings)
-    except (PolicyError, SignatureError) as exc:
+    except (PolicyError, SignatureError, ClassifierError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(

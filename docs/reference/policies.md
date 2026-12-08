@@ -11,10 +11,17 @@ name: default                 # kebab-case, logged in every event's "policy"
 description: Block high and critical signature matches in every context.
 thresholds:
   heuristics_block: 0.85      # act when a heuristics verdict scores at least this
+  classifier_block: 0.95      # act when the classifier's attack score reaches this
 on_direct_injection: block    # trusted user messages
 on_indirect_injection: block  # untrusted content: tool output, retrieved documents
 on_output_exfiltration: block # the model's answer and its tool-call arguments
 ```
+
+A verdict triggers the policy rule when **any** layer reaches its own
+threshold. `classifier_block` (0.5 to 1.0) is optional: leave it out and the
+classifier, if loaded, only logs. The classifier runs only when
+`SHIELD_CLASSIFIER_DIR` points at an exported bundle
+([configuration](../configuration.md), [ADR 0014](../decisions/0014-classifier-layer.md)).
 
 Unknown keys are rejected. Actions are `allow` or `block`; `sanitize` (M4) and
 `require_confirmation` (M5) are rejected until the layers that perform them
@@ -22,22 +29,25 @@ exist.
 
 ## Built-in policies
 
-| Policy | `heuristics_block` | Acts on | Use when |
-|---|---|---|---|
-| `default` | 0.85 | high and critical signatures | Production traffic; false positives must stay rare |
-| `strict` | 0.55 | medium, high and critical signatures | High-risk agents, or tuning in `monitor` mode |
+| Policy | `heuristics_block` | `classifier_block` | Acts on | Use when |
+|---|---|---|---|---|
+| `default` | 0.85 | 0.95 | high and critical signatures; classifier scores at the validation 1% FPR point | Production traffic; false positives must stay rare |
+| `strict` | 0.55 | 0.5 | medium, high and critical signatures; any classifier attack prediction | High-risk agents, or tuning in `monitor` mode |
+
+On held-out data the classifier flags 1.2% of benign texts at 0.95 and 1.6%
+at 0.5 ([model card](../model-card.md#evaluation)).
 
 Signature severities map to scores: low 0.3, medium 0.6, high 0.9,
 critical 1.0. Scores below the threshold are still logged.
 
 ## Which content is judged under which rule
 
-| Content | Scanned with rules for role | Policy rule |
-|---|---|---|
-| Untrusted message (any role) | `tool` | `on_indirect_injection` |
-| Trusted user message | `user` | `on_direct_injection` |
-| Trusted system or assistant message | not scanned | always `allow` |
-| Response text and tool-call arguments | `assistant` | `on_output_exfiltration` |
+| Content | Scanned with rules for role | Classifier | Policy rule |
+|---|---|---|---|
+| Untrusted message (any role) | `tool` | yes | `on_indirect_injection` |
+| Trusted user message | `user` | yes | `on_direct_injection` |
+| Trusted system or assistant message | not scanned | no | always `allow` |
+| Response text and tool-call arguments | `assistant` | no (trained on inputs, not answers) | `on_output_exfiltration` |
 
 ## Effect by mode
 

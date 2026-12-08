@@ -84,6 +84,13 @@ def test_emoji_zero_width_joiner_is_kept_and_not_flagged() -> None:
     assert n.flags == frozenset()
 
 
+@pytest.mark.parametrize("text", [ZWJ, f"{ZWJ}hi", f"hi{ZWJ}", f"{ZWJ}{ZWJ}"])
+def test_zero_width_joiner_at_either_end_is_removed_without_error(text: str) -> None:
+    # Regression: a joiner at the start or end has no neighbour on that side,
+    # and looking up the Unicode category of "" raised TypeError.
+    assert ZWJ not in normalize(text).view("normalized")
+
+
 def test_zero_width_joiner_inside_a_word_is_flagged() -> None:
     assert Flag.ZERO_WIDTH in normalize(f"ig{ZWJ}nore").flags
 

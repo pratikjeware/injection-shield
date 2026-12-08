@@ -16,10 +16,12 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | `monitor` and `enforce` modes, block responses | `shield/proxy/app.py`, `enforcement.py` | **Built (M2)** |
 | Streaming pass-through with output guard | `shield/proxy/streaming.py` | Planned (M5) |
 | Normaliser and signature engine (50 rules) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
-| ML classifier (ONNX) | `shield/layers/classifier.py` | Planned (M3) |
+| ML classifier (int8 ONNX, sliding windows) | `shield/layers/classifier.py` | **Built (M3)** |
 | Spotlighting | `shield/layers/spotlight.py` | Planned (M4) |
 | Tool-call policy and output guard | `shield/layers/tool_policy.py`, `output_guard.py` | Planned (M5) |
 | Heuristics evaluation and dataset download | `eval/heuristics_eval.py`, `eval/datasets/` | **Built (M2)** |
+| Classifier training pipeline (data, augmentation, training, export) | `training/` | **Built (M3)** |
+| Classifier evaluation against the ProtectAI baseline | `eval/classifier_eval.py` | **Built (M3)** |
 | Full evaluation harness (garak, PyRIT, AgentDojo) | `eval/` | Planned (M6) |
 | Dashboard | `dashboard/` | Planned (M7) |
 
@@ -93,7 +95,7 @@ sequenceDiagram
     S->>S: Log NDJSON event with all verdicts
 ```
 
-## The proxy as built (M1 and M2)
+## The proxy as built (M1 to M3)
 
 ```mermaid
 sequenceDiagram
@@ -107,7 +109,7 @@ sequenceDiagram
     A->>A: Read body (≤ max_request_bytes), parse_chat_request()
     A->>P: infer_messages(messages)
     P-->>A: Message(role, content, provenance, source) per message
-    A->>A: Pipeline.inspect_request(): normalise, match signatures, apply policy
+    A->>A: Pipeline.inspect_request(): normalise, match signatures, classify, apply policy
     A->>L: one request event per message (hash, provenance, verdicts, action)
     alt enforce mode and any message blocked
         A-->>C: content_filter completion + x-shield-action: block (model not called)
@@ -134,8 +136,13 @@ sequenceDiagram
   assistant messages are not scanned ([policy reference](reference/policies.md)).
 * **`layers/normalizer.py` and `layers/heuristics.py`** produce the views and
   run the YAML signatures on each ([ADR 0010](decisions/0010-normaliser-and-signature-engine.md)).
+* **`layers/classifier.py`** (when `SHIELD_CLASSIFIER_DIR` is set) scores
+  direct and indirect content with the fine-tuned DeBERTa-v3-small, as int8
+  ONNX over 512-token windows, highest score wins
+  ([ADR 0014](decisions/0014-classifier-layer.md), [model card](model-card.md)).
 * **`core/aggregator.py` and `core/policy.py`** turn verdicts into an action
-  per context ([ADR 0011](decisions/0011-policy-and-enforcement.md)).
+  per context: any layer reaching its own threshold triggers it
+  ([ADR 0011](decisions/0011-policy-and-enforcement.md)).
 * **`proxy/enforcement.py`** builds the `content_filter` completion returned
   when the shield blocks. Proxy design choices are in
   [ADR 0008](decisions/0008-proxy-and-telemetry.md).

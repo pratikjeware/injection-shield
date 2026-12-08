@@ -1,4 +1,8 @@
-"""Shared test doubles: an in-memory event sink and a scriptable upstream."""
+"""Shared test doubles.
+
+An in-memory event sink, a scriptable upstream, and a classifier whose model
+always returns the same logits.
+"""
 
 from __future__ import annotations
 
@@ -6,15 +10,21 @@ import json
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 import httpx2
+import numpy as np
+import onnxruntime as ort
 import uvicorn
 from fastapi import FastAPI
+from numpy.typing import NDArray
+from tokenizers import Tokenizer
 
+from shield.layers.classifier import BUNDLE_CONFIG, BUNDLE_TOKENIZER, BundleConfig, Classifier
 from shield.telemetry import GuardEvent
 
 
@@ -92,3 +102,30 @@ def running_server(app: FastAPI, startup_timeout_s: float = 10.0) -> Iterator[st
         server.should_exit = True
         thread.join(timeout=startup_timeout_s)
         sock.close()
+
+
+class FixedSession:
+    """Stands in for an ONNX session: every window gets the same logits."""
+
+    def __init__(self, logits: Sequence[float]) -> None:
+        """Remember the logits; ``batches`` records each batch's shape."""
+        self.logits = np.array(logits, dtype=np.float32)
+        self.batches: list[tuple[int, ...]] = []
+
+    def run(
+        self, _names: Sequence[str] | None, feeds: Mapping[str, NDArray[np.int64]]
+    ) -> list[NDArray[np.float32]]:
+        """Return the fixed logits for every row of the batch."""
+        self.batches.append(feeds["input_ids"].shape)
+        return [np.tile(self.logits, (feeds["input_ids"].shape[0], 1))]
+
+
+def classifier_with_fixed_logits(
+    bundle: Path, logits: Sequence[float]
+) -> tuple[Classifier, FixedSession]:
+    """A classifier using ``bundle``'s tokenizer and config and a fixed-logit model."""
+    config = BundleConfig.model_validate_json((bundle / BUNDLE_CONFIG).read_text())
+    tokenizer = Tokenizer.from_file(str(bundle / BUNDLE_TOKENIZER))
+    tokenizer.no_truncation()
+    session = FixedSession(logits)
+    return Classifier(cast(ort.InferenceSession, session), tokenizer, config), session

@@ -18,6 +18,9 @@ supersedes the old one and update the old one's status.
 | [0009](0009-demo-agent.md) | Demo agent: a hand-built LangGraph loop with in-memory fake tools | Accepted |
 | [0010](0010-normaliser-and-signature-engine.md) | Normaliser views and a YAML signature engine with ReDoS checks and fail-closed timeouts | Accepted |
 | [0011](0011-policy-and-enforcement.md) | YAML policies per context, per-message decisions, blocks as `content_filter` completions | Accepted |
+| [0012](0012-classifier-training-data.md) | Pinned public sources, splits by source and date, MinHash dedupe within a label, SPML injections excluded | Accepted |
+| [0013](0013-training-on-the-mac.md) | Train DeBERTa-v3-small with a script on the Apple GPU; safetensors only; typed numpy helpers | Accepted |
+| [0014](0014-classifier-layer.md) | int8 ONNX bundle with hash check, 512-token sliding windows with max score, optional `classifier_block` threshold | Accepted |
 
 ## Template
 

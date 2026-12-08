@@ -24,7 +24,7 @@ run_gate() {
   case "$1" in
     format) uv run --frozen ruff format --check . ;;
     lint) uv run --frozen ruff check . ;;
-    types) uv run --frozen mypy --strict shield tests eval ;;
+    types) uv run --frozen mypy --strict shield tests eval training ;;
     tests)
       uv run --frozen pytest -q --cov --cov-report=term-missing --cov-fail-under=85
       # The detection and scoring core carries a higher bar (AGENTS.md A.4).
@@ -38,7 +38,7 @@ run_gate() {
       uv export --frozen --all-groups --no-emit-project --format requirements-txt -q -o "$req"
       uv run --frozen pip-audit --strict --disable-pip --require-hashes -r "$req"
       ;;
-    bandit) uv run --frozen bandit -c pyproject.toml -r shield eval -ll ;;
+    bandit) uv run --frozen bandit -c pyproject.toml -r shield eval training -ll ;;
     semgrep)
       uvx --from "semgrep==${SEMGREP_VERSION}" semgrep scan \
         --config p/python --error --metrics off shield tests eval

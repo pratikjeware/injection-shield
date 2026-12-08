@@ -51,6 +51,9 @@ class ShieldSettings(BaseSettings):
             of a policy YAML file.
         signatures_dir: A directory of signature YAML files that replaces the
             built-in signatures, or unset for the built-in set.
+        classifier_dir: A classifier bundle directory (``model.onnx``,
+            ``tokenizer.json``, ``classifier.json``), or unset to run
+            without the ML classifier.
         max_request_bytes: Largest request body accepted, in bytes.
         max_messages: Most messages accepted in one chat request.
         event_log_path: File that receives one NDJSON telemetry event per
@@ -74,6 +77,7 @@ class ShieldSettings(BaseSettings):
     mode: Mode = Mode.MONITOR
     policy: str = Field(default="default", min_length=1)
     signatures_dir: Path | None = None
+    classifier_dir: Path | None = None
     max_request_bytes: int = Field(default=4 * 1024 * 1024, gt=0)
     max_messages: int = Field(default=256, gt=0)
     event_log_path: Path = Path("logs/shield-events.ndjson")

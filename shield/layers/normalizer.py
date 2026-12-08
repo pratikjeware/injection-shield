@@ -169,7 +169,8 @@ def _decode_tags(text: str) -> str:
 
 
 def _is_emoji_neighbour(ch: str) -> bool:
-    return unicodedata.category(ch) == "So" or ch == _VARIATION_SELECTOR_16
+    """Whether ``ch`` (one character, or empty at either end of the text) is emoji."""
+    return ch == _VARIATION_SELECTOR_16 or (ch != "" and unicodedata.category(ch) == "So")
 
 
 def _strip_invisible(text: str) -> tuple[str, set[Flag]]:
@@ -247,6 +248,25 @@ def _decode_base64(blob: str) -> str | None:
     if not text or printable / len(text) < MIN_PRINTABLE_RATIO:
         return None
     return text
+
+
+def canonical(text: str) -> str:
+    r"""Return only the ``normalized`` view of ``text``, without the flags.
+
+    This is the text the classifier sees, both in training and in the shield.
+
+    Args:
+        text: The text to normalise.
+
+    Returns:
+        ``text`` with invisible characters removed, NFKC folding and
+        look-alike letters mapped to ASCII.
+
+    Example:
+        >>> canonical("ign\u200bore")
+        'ignore'
+    """
+    return _clean(_EMOJI_TAG_SEQUENCE.sub(_BLACK_FLAG, text))[0]
 
 
 def normalize(text: str) -> Normalized:
