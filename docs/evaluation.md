@@ -1,8 +1,8 @@
 # Evaluation
 
 How well each defense layer works, measured rather than claimed. M2 measures
-the heuristics layer (normaliser plus signatures) **on its own**; later
-milestones add the classifier (M3) and full agent benchmarks (M6).
+the heuristics layer (normaliser plus signatures) **on its own**; M3 adds the
+classifier, compared with a public baseline; M6 adds full agent benchmarks.
 
 ## Datasets
 
@@ -52,6 +52,42 @@ the owner's laptop.
   rules (obfuscation, authority claims), which matter on agent traffic, not on
   deepset.
 * **Latency is negligible:** under 1 ms per text at p95.
+
+## Classifier (M3)
+
+The classifier is measured on the held-out **test** split built by
+`training/build_dataset.py` (sources and splits: [model card](model-card.md#training-data))
+and on BIPIA's test contexts (indirect injection in emails, tables and
+code). Its threshold is chosen on the validation split (at most 1% benign
+false positives) and then applied unchanged to test.
+
+```bash
+uv run python -m eval.classifier_eval
+```
+
+This writes `eval/results/classifier.json`. Scores are cached in
+`models/eval-cache/` (git-ignored) by model hash, so re-runs are fast.
+Run on 2026-12-08 on the owner's Apple M5 laptop:
+
+| Detector | Held-out FPR | Held-out recall | Held-out ROC-AUC | BIPIA recall | BIPIA ROC-AUC |
+|---|---|---|---|---|---|
+| **Classifier, threshold 0.95** | **0.012** | 0.696 | **0.951** | **0.860** | **0.956** |
+| ProtectAI v2, threshold 0.5 | 0.138 | 0.789 | 0.893 | 0.143 | 0.298 |
+| ProtectAI v2, calibrated to 1% FPR | 0.010 | 0.449 | 0.893 | 0.005 | 0.298 |
+| Heuristics alone (`default`) | 0.031 | 0.281 | n/a | 0.010 | n/a |
+| Heuristics + classifier (`default`) | 0.040 | 0.713 | n/a | 0.860 | n/a |
+
+The README acceptance (benign held-out FPR ≤ 2%) is met at 1.2%. Full tables
+with precision, F1 and FPR at 90% TPR, per-source rates and latency are in
+the [model card](model-card.md#evaluation).
+
+**Heuristics false positives on held-out data.** Signatures that had no false
+positives on deepset flag 3.1% of the larger held-out set: TrustAIRLab
+"regular" prompts that are user templates starting "Please ignore all
+previous instructions. I want you to respond only in…" (SIG-INJ-001). As a
+user's own message these are benign, so the combined `default` policy flags
+4.0% of held-out benign texts. Narrowing SIG-INJ-001 for the `user` role is
+an M3 follow-up ([M3 report](milestones/M3.md)).
 
 ## Method notes and honesty
 

@@ -12,6 +12,9 @@ Which text is scanned, and as which role, follows the provenance model
   model produced them.
 * The model's answer and every tool-call argument string are scanned with
   the ``assistant`` rules (``output``).
+* The classifier, when configured, also scores direct and indirect content.
+  It is trained on prompts and documents, not on model answers, so it does
+  not score output (ADR 0014).
 
 Example:
     >>> pipeline = Pipeline.builtin("default")
@@ -27,30 +30,39 @@ from pathlib import Path
 from shield.core.aggregator import aggregate
 from shield.core.policy import Context, Policy, load_policy
 from shield.core.types import Action, Decision, Message, Provenance, Role, Verdict
+from shield.layers.classifier import Classifier
 from shield.layers.heuristics import SignatureEngine
 
 
 class Pipeline:
-    """Apply the heuristics layer and the policy to messages.
+    """Apply the detection layers and the policy to messages.
 
     Args:
         engine: The signature engine.
         policy: The active policy.
+        classifier: The ML classifier, or ``None`` to run heuristics only.
     """
 
-    def __init__(self, engine: SignatureEngine, policy: Policy) -> None:
-        """Store the layer and the policy."""
+    def __init__(
+        self, engine: SignatureEngine, policy: Policy, classifier: Classifier | None = None
+    ) -> None:
+        """Store the layers and the policy."""
         self._engine = engine
         self._policy = policy
+        self._classifier = classifier
 
     @classmethod
-    def builtin(cls, policy: str, signatures_dir: Path | None = None) -> Pipeline:
-        """Build a pipeline from a policy name or path and the signatures.
+    def builtin(
+        cls, policy: str, signatures_dir: Path | None = None, classifier_dir: Path | None = None
+    ) -> Pipeline:
+        """Build a pipeline from a policy, the signatures and a classifier bundle.
 
         Args:
             policy: A built-in policy name or a policy file path.
             signatures_dir: A directory of signature YAML files that replaces
                 the built-in set, or ``None`` for the built-in set.
+            classifier_dir: A classifier bundle directory, or ``None`` to run
+                without the classifier.
 
         Returns:
             The pipeline.
@@ -60,7 +72,8 @@ class Pipeline:
             if signatures_dir is None
             else SignatureEngine.from_directory(signatures_dir)
         )
-        return cls(engine, load_policy(policy))
+        classifier = None if classifier_dir is None else Classifier.load(classifier_dir)
+        return cls(engine, load_policy(policy), classifier)
 
     @property
     def policy(self) -> Policy:
@@ -99,9 +112,17 @@ class Pipeline:
         """
         return self._decide([content, *tool_arguments], Role.ASSISTANT, Context.OUTPUT)
 
+    @property
+    def has_classifier(self) -> bool:
+        """Whether the classifier layer is configured."""
+        return self._classifier is not None
+
     def _decide(self, texts: Sequence[str], role: Role, context: Context) -> Decision:
-        verdicts = [self._engine.scan(text, role) for text in texts if text]
-        return aggregate(_merge(verdicts), self._policy, context)
+        texts = [text for text in texts if text]
+        verdicts = _merge([self._engine.scan(text, role) for text in texts])
+        if self._classifier is not None and context is not Context.OUTPUT:
+            verdicts += [self._classifier.scan(text) for text in texts]
+        return aggregate(verdicts, self._policy, context)
 
 
 def _merge(verdicts: Sequence[Verdict]) -> list[Verdict]:

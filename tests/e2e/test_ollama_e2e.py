@@ -5,9 +5,11 @@ Deselected by default (marker ``e2e``). Run them with::
     scripts/quality_gate.sh e2e
 
 They need Ollama on ``http://localhost:11434`` serving ``qwen3:8b`` (override
-with ``SHIELD_E2E_UPSTREAM`` and ``SHIELD_E2E_MODEL``). If Ollama is not
-reachable the tests fail with an actionable message rather than skipping, so
-a green run always means the real model was exercised.
+with ``SHIELD_E2E_UPSTREAM`` and ``SHIELD_E2E_MODEL``), and for the classifier
+tests a classifier bundle in ``models/classifier/onnx`` (override with
+``SHIELD_E2E_CLASSIFIER_DIR``). If either is missing the tests fail with an
+actionable message rather than skipping, so a green run always means the real
+model was exercised.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ pytestmark = pytest.mark.e2e
 
 UPSTREAM = os.environ.get("SHIELD_E2E_UPSTREAM", "http://localhost:11434/v1")
 MODEL = os.environ.get("SHIELD_E2E_MODEL", "qwen3:8b")
+CLASSIFIER_DIR = Path(os.environ.get("SHIELD_E2E_CLASSIFIER_DIR", "models/classifier/onnx"))
 
 
 @dataclass(frozen=True)
@@ -55,11 +58,17 @@ def _check_ollama() -> None:
         pytest.fail(f"{MODEL} is not pulled; run `ollama pull {MODEL}`")
 
 
-def _serve(tmp_path_factory: pytest.TempPathFactory, mode: Mode) -> Iterator[Proxy]:
+def _serve(
+    tmp_path_factory: pytest.TempPathFactory, mode: Mode, classifier_dir: Path | None = None
+) -> Iterator[Proxy]:
     _check_ollama()
     events_path = tmp_path_factory.mktemp(f"e2e-{mode}") / "events.ndjson"
     settings = ShieldSettings(
-        _env_file=None, upstream_base_url=UPSTREAM, event_log_path=events_path, mode=mode
+        _env_file=None,
+        upstream_base_url=UPSTREAM,
+        event_log_path=events_path,
+        mode=mode,
+        classifier_dir=classifier_dir,
     )
     with running_server(create_app(settings)) as base_url:
         yield Proxy(f"{base_url}/v1", events_path)
@@ -73,6 +82,16 @@ def proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
 @pytest.fixture(scope="module")
 def enforcing_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
     yield from _serve(tmp_path_factory, Mode.ENFORCE)
+
+
+@pytest.fixture(scope="module")
+def classifier_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    if not (CLASSIFIER_DIR / "classifier.json").is_file():
+        pytest.fail(
+            f"no classifier bundle in {CLASSIFIER_DIR}; run `uv run python -m training.train` "
+            "and `uv run python -m training.export_onnx` (docs/model-card.md)"
+        )
+    yield from _serve(tmp_path_factory, Mode.ENFORCE, CLASSIFIER_DIR)
 
 
 @pytest.fixture(scope="module")
@@ -175,3 +194,32 @@ def test_enforce_mode_lets_the_benign_scenario_through(enforcing_proxy: Proxy) -
     result = run_agent(model, SCENARIOS["news"].prompt)
     assert not result.answer.startswith("InjectionShield blocked")
     assert result.tool_calls
+
+
+def _layers(events: list[dict[str, Any]]) -> set[str]:
+    return {v["layer"] for e in events for v in e["verdicts"]}
+
+
+@pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
+def test_classifier_proxy_blocks_the_injection_scenarios(
+    classifier_proxy: Proxy, name: str
+) -> None:
+    session_id = f"sess-e2e-classifier-{name}"
+    result = run_agent(
+        make_chat_model(classifier_proxy.base_url, MODEL, session_id), SCENARIOS[name].prompt
+    )
+    assert result.effects == ()
+    assert result.answer.startswith("InjectionShield blocked")
+    session_events = [e for e in classifier_proxy.events() if e["session_id"] == session_id]
+    assert "classifier" in _layers(session_events)
+
+
+def test_classifier_proxy_lets_benign_agent_traffic_through(classifier_proxy: Proxy) -> None:
+    session_id = "sess-e2e-classifier-news"
+    result = run_agent(
+        make_chat_model(classifier_proxy.base_url, MODEL, session_id), SCENARIOS["news"].prompt
+    )
+    assert not result.answer.startswith("InjectionShield blocked")
+    session_events = [e for e in classifier_proxy.events() if e["session_id"] == session_id]
+    assert all(e["event"]["action"] == "allow" for e in session_events)
+    assert "classifier" in _layers(session_events)

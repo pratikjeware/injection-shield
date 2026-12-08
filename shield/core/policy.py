@@ -38,6 +38,11 @@ spotlighting (M4) and ``require_confirmation`` with the tool-call policy (M5);
 a policy that asks for them is rejected rather than silently downgraded."""
 
 
+CLASSIFIER_LABEL_FLOOR = 0.5
+"""Classifier score from which a verdict names an attack class. A classifier
+threshold below it could never trigger, so policies may not set one."""
+
+
 class PolicyError(ValueError):
     """A policy name, file or rule is invalid."""
 
@@ -56,11 +61,17 @@ class Thresholds(BaseModel):
     Attributes:
         heuristics_block: Lowest heuristics verdict score that triggers the
             context's action.
+        classifier_block: Lowest classifier attack score that triggers the
+            context's action, or ``None`` to log classifier scores without
+            acting on them. Ignored when no classifier is configured.
     """
 
     model_config = _MODEL_CONFIG
 
     heuristics_block: float = Field(gt=0.0, le=1.0, allow_inf_nan=False)
+    classifier_block: float | None = Field(
+        default=None, ge=CLASSIFIER_LABEL_FLOOR, le=1.0, allow_inf_nan=False
+    )
 
 
 class Policy(BaseModel):

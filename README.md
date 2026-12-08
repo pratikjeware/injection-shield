@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M2 (heuristic layer and normaliser) complete: the OpenAI-compatible proxy in front of Ollama now runs a text normaliser and 50 tested YAML signatures, logging every decision in **monitor mode** or blocking in **enforce mode** under a YAML policy. In the live demo, enforce mode blocks all three indirect-injection scenarios, including the exfiltration attack that succeeded in M1. On held-out data signatures alone reach precision 1.00 and recall 0.07; recall is the M3 classifier's job. Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M2 report](docs/milestones/M2.md) and [Evaluation](docs/evaluation.md).
+**Status:** milestone M3 (ML classifier) complete: the proxy now adds a fine-tuned DeBERTa-v3-small classifier (int8 ONNX, CPU) to the normaliser and 50 signatures. On held-out data it flags 1.2% of benign texts while catching 70% of attacks, and 86% of BIPIA indirect injections, ahead of the ProtectAI v2 baseline on every set. The 30 ms latency target was missed (69 ms per 512-token window; 21 ms for a median message). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M3 report](docs/milestones/M3.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
 
 ## Quickstart (development)
 
@@ -302,13 +302,15 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M3 — ML Classifier (Weeks 4–5)
-- [ ] `build_dataset.py`: merge datasets → unified schema `{text, label: benign|injection|jailbreak, source, is_indirect}`; dedupe (MinHash); split train/val/test **by source** to avoid leakage.
-- [ ] `augment.py`: wrap injections inside realistic tool outputs (emails, HTML, JSON API responses, PDFs-as-text) to create **indirect** samples; add obfuscated variants; add **hard negatives** (benign text that talks *about* prompt injection, security docs, instructions in recipes/manuals).
-- [ ] Train on Colab/Kaggle free GPU: DeBERTa-v3-small or ModernBERT-base, 2–3 epochs, max_len 512, class weights. Long inputs: sliding windows, max score.
+- [x] `build_dataset.py`: merge datasets → unified schema `{text, label: benign|injection|jailbreak, source, is_indirect}`; dedupe (MinHash); split train/val/test **by source** to avoid leakage.
+- [x] `augment.py`: wrap injections inside realistic tool outputs (emails, HTML, JSON API responses, PDFs-as-text) to create **indirect** samples; add obfuscated variants; add **hard negatives** (benign text that talks *about* prompt injection, security docs, instructions in recipes/manuals).
+- [x] Train on Colab/Kaggle free GPU: DeBERTa-v3-small or ModernBERT-base, 2–3 epochs, max_len 512, class weights. Long inputs: sliding windows, max score.
 - [ ] Export to ONNX; quantise (dynamic int8) for CPU; measure latency on Mac (target < 30 ms per 512-token chunk).
-- [ ] Compare against baselines (ProtectAI DeBERTa, Prompt Guard) on **your held-out test set + BIPIA**: precision, recall, F1, FPR at fixed TPR, ROC-AUC.
+- [x] Compare against baselines (ProtectAI DeBERTa, Prompt Guard) on **your held-out test set + BIPIA**: precision, recall, F1, FPR at fixed TPR, ROC-AUC.
 
 **Acceptance:** model card in repo with metrics table; FPR on benign held-out ≤ 2% at chosen threshold.
+
+**Met:** 1.2% benign held-out FPR at threshold 0.95; [model card](docs/model-card.md) and [M3 report](docs/milestones/M3.md). Deviations: trained on the owner's Mac instead of Colab ([ADR 0013](docs/decisions/0013-training-on-the-mac.md)); export and int8 quantisation are done but latency is 69 ms per 512-token chunk, over the 30 ms target (box left open); Prompt Guard was not compared (licence not accepted).
 
 ---
 

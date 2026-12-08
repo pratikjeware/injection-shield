@@ -6,12 +6,13 @@ jailbreaks and agent data exfiltration, and is **evaluated against public
 benchmarks** so its attack success rate (ASR) and utility trade-offs are
 published, not claimed.
 
-!!! warning "Project status: milestone M2 (heuristic layer and normaliser)"
-    The OpenAI-compatible proxy runs in front of Ollama with its first defense
-    layer: a text normaliser and 50 YAML signatures, in **monitor** mode (log
-    only) or **enforce** mode (block). Signatures are precise but narrow: on
-    held-out data they flag few attacks and no benign texts, so recall comes
-    with the M3 classifier. See the [M2 report](milestones/M2.md),
+!!! warning "Project status: milestone M3 (ML classifier)"
+    The OpenAI-compatible proxy runs in front of Ollama with two defense
+    layers: a normaliser with 50 YAML signatures, and a fine-tuned
+    DeBERTa-v3-small classifier, in **monitor** mode (log only) or
+    **enforce** mode (block). On held-out data the classifier flags 1.2% of
+    benign texts and catches 70% of attacks and 86% of indirect injections.
+    See the [M3 report](milestones/M3.md), the [model card](model-card.md),
     [Evaluation](evaluation.md) and the
     [roadmap in the README](https://github.com/pratikjeware/injection-shield#9-milestone-based-implementation-plan).
 

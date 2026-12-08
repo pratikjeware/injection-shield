@@ -4,10 +4,16 @@
 # high 0.9, critical 1.0. A threshold of 0.85 acts on high and critical
 # signatures and only logs medium and low ones, keeping false positives on
 # ordinary traffic rare. Reference: docs/reference/policies.md
+#
+# Classifier scores are attack probabilities (1 - P(benign)), highest over
+# 512-token windows. 0.95 was chosen on the validation split at 1% benign false
+# positives; on the held-out test split it flags 1.2% of benign texts
+# (docs/model-card.md). Ignored unless SHIELD_CLASSIFIER_DIR is set.
 name: default
-description: Block high and critical signature matches in every context.
+description: Block high and critical signature matches and confident classifier verdicts.
 thresholds:
   heuristics_block: 0.85
+  classifier_block: 0.95
 on_direct_injection: block
 on_indirect_injection: block
 on_output_exfiltration: block

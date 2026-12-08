@@ -33,3 +33,7 @@ logs/
 
 # Downloaded evaluation datasets: data, never committed
 eval/datasets/external/
+
+# Classifier training data and model weights: never committed
+training/data/
+models/

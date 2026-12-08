@@ -76,6 +76,8 @@ def test_unsupported_actions_are_rejected(tmp_path: Path, action: str) -> None:
     [
         {"thresholds": {"heuristics_block": 0}},
         {"thresholds": {"heuristics_block": 1.5}},
+        {"thresholds": {"heuristics_block": 0.8, "classifier_block": 0.4}},
+        {"thresholds": {"heuristics_block": 0.8, "classifier_block": 1.1}},
         {"thresholds": {}},
         {"name": "Has Spaces"},
         {"on_direct_injection": "quarantine"},
@@ -92,3 +94,17 @@ def test_malformed_yaml_is_rejected(tmp_path: Path) -> None:
     path.write_text("name: [unclosed\n", encoding="utf-8")
     with pytest.raises(PolicyError, match="invalid policy"):
         load_policy(str(path))
+
+
+def test_classifier_threshold_is_optional(tmp_path: Path) -> None:
+    assert load_policy(str(_write(tmp_path, _policy()))).thresholds.classifier_block is None
+    with_classifier = _policy(thresholds={"heuristics_block": 0.7, "classifier_block": 0.9})
+    assert load_policy(str(_write(tmp_path, with_classifier))).thresholds.classifier_block == 0.9
+
+
+def test_builtin_policies_act_on_the_classifier() -> None:
+    default = load_policy("default").thresholds.classifier_block
+    strict = load_policy("strict").thresholds.classifier_block
+    assert default is not None
+    assert strict is not None
+    assert strict <= default

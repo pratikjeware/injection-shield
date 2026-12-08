@@ -340,8 +340,9 @@ def create_app(
     Raises:
         PolicyError: If the configured policy cannot be loaded.
         SignatureError: If the configured signatures cannot be loaded.
+        ClassifierError: If the configured classifier bundle cannot be loaded.
     """
-    pipeline = Pipeline.builtin(settings.policy, settings.signatures_dir)
+    pipeline = Pipeline.builtin(settings.policy, settings.signatures_dir, settings.classifier_dir)
     headers = {}
     if settings.upstream_api_key is not None:
         headers["Authorization"] = f"Bearer {settings.upstream_api_key.get_secret_value()}"
@@ -366,6 +367,7 @@ def create_app(
                 "upstream": settings.upstream_base_url,
                 "mode": settings.mode,
                 "policy": pipeline.policy.name,
+                "classifier": pipeline.has_classifier,
             },
         )
         yield

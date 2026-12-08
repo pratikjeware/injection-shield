@@ -3,10 +3,15 @@
 # Catches more obfuscated and borderline attacks at the cost of more false
 # positives (for example a user who pastes base64 instructions on purpose).
 # Reference: docs/reference/policies.md
+#
+# Classifier: 0.5, the lowest threshold a policy may set (the score from which
+# a verdict names an attack class); held-out benign FPR 1.6%
+# (docs/model-card.md). Ignored unless SHIELD_CLASSIFIER_DIR is set.
 name: strict
-description: Block medium, high and critical signature matches in every context.
+description: Block medium and higher signature matches and any classifier attack verdict.
 thresholds:
   heuristics_block: 0.55
+  classifier_block: 0.5
 on_direct_injection: block
 on_indirect_injection: block
 on_output_exfiltration: block
