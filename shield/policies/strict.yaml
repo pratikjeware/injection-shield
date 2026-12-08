@@ -1,0 +1,12 @@
+# Strict policy: also act on medium-severity signatures.
+#
+# Catches more obfuscated and borderline attacks at the cost of more false
+# positives (for example a user who pastes base64 instructions on purpose).
+# Reference: docs/reference/policies.md
+name: strict
+description: Block medium, high and critical signature matches in every context.
+thresholds:
+  heuristics_block: 0.55
+on_direct_injection: block
+on_indirect_injection: block
+on_output_exfiltration: block

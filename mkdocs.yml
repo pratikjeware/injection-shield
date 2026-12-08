@@ -59,10 +59,14 @@ nav:
   - Usage: usage.md
   - Configuration: configuration.md
   - Demo agent: demo-agent.md
+  - Evaluation: evaluation.md
   - Development: development.md
   - Reference:
       - Core types: reference/core-types.md
       - Telemetry events: reference/telemetry.md
+      - Normaliser: reference/normalizer.md
+      - Signatures: reference/signatures.md
+      - Policies: reference/policies.md
   - Decisions:
       - decisions/index.md
       - "0001 Record architecture decisions": decisions/0001-record-architecture-decisions.md
@@ -74,6 +78,9 @@ nav:
       - "0007 MIT licence": decisions/0007-mit-licence.md
       - "0008 Proxy and telemetry": decisions/0008-proxy-and-telemetry.md
       - "0009 Demo agent": decisions/0009-demo-agent.md
+      - "0010 Normaliser and signature engine": decisions/0010-normaliser-and-signature-engine.md
+      - "0011 Policy, aggregation and enforcement": decisions/0011-policy-and-enforcement.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md
+      - M2 Heuristic layer and normaliser: milestones/M2.md

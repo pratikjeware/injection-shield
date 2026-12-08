@@ -24,13 +24,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Mode(StrEnum):
     """How the shield acts on its decisions.
 
-    Only ``monitor`` exists in M1: there are no detection layers yet, so there
-    is nothing to enforce. ``enforce`` is added together with the first layer
-    that can produce a non-benign verdict (M2), so that it is never a mode
-    which silently behaves like ``monitor``.
+    ``monitor`` logs every decision, including the action it *would* take,
+    and forwards traffic unchanged. ``enforce`` carries the action out:
+    blocked requests never reach the model and blocked answers are replaced.
     """
 
     MONITOR = "monitor"
+    ENFORCE = "enforce"
 
 
 class ShieldSettings(BaseSettings):
@@ -47,6 +47,10 @@ class ShieldSettings(BaseSettings):
         host: Interface the proxy binds to.
         port: TCP port the proxy listens on.
         mode: What the shield does with its decisions.
+        policy: A built-in policy name (``default``, ``strict``) or the path
+            of a policy YAML file.
+        signatures_dir: A directory of signature YAML files that replaces the
+            built-in signatures, or unset for the built-in set.
         max_request_bytes: Largest request body accepted, in bytes.
         max_messages: Most messages accepted in one chat request.
         event_log_path: File that receives one NDJSON telemetry event per
@@ -68,6 +72,8 @@ class ShieldSettings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8080, ge=1, le=65535)
     mode: Mode = Mode.MONITOR
+    policy: str = Field(default="default", min_length=1)
+    signatures_dir: Path | None = None
     max_request_bytes: int = Field(default=4 * 1024 * 1024, gt=0)
     max_messages: int = Field(default=256, gt=0)
     event_log_path: Path = Path("logs/shield-events.ndjson")

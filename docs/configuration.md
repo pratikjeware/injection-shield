@@ -14,12 +14,15 @@ lists every setting with its default; a test keeps it in step with the code.
 | `SHIELD_UPSTREAM_TIMEOUT_S` | float > 0 | `300` | Seconds to wait for one upstream answer before returning HTTP 504. |
 | `SHIELD_HOST` | string | `127.0.0.1` | Interface to bind. Loopback only by default: the proxy has no client authentication. CLI: `--host` |
 | `SHIELD_PORT` | int 1–65535 | `8080` | Port to listen on. CLI: `--port` |
-| `SHIELD_MODE` | `monitor` | `monitor` | What the shield does with decisions. M1 only has `monitor` (log everything, block nothing); `enforce` arrives with the first detection layer in M2 ([ADR 0008](decisions/0008-proxy-and-telemetry.md)). |
+| `SHIELD_MODE` | `monitor`, `enforce` | `monitor` | `monitor` logs every decision, including the action the shield *would* take, and forwards traffic unchanged. `enforce` carries the action out: blocked requests never reach the model and blocked answers are replaced ([ADR 0011](decisions/0011-policy-and-enforcement.md)). |
+| `SHIELD_POLICY` | built-in name or path | `default` | Policy that turns verdict scores into actions: `default`, `strict`, or a YAML file ([policy reference](reference/policies.md)). An unknown name or invalid file stops start-up with an error. |
+| `SHIELD_SIGNATURES_DIR` | directory path | unset | Directory of signature YAML files that **replaces** the built-in set ([signature reference](reference/signatures.md)). Unset uses the built-in signatures. |
 | `SHIELD_MAX_REQUEST_BYTES` | int > 0 | `4194304` (4 MiB) | Largest request body. Larger bodies get HTTP 413 before they are fully read. |
 | `SHIELD_MAX_MESSAGES` | int > 0 | `256` | Most messages per chat request; more gets HTTP 400 `too_many_messages`. |
 | `SHIELD_EVENT_LOG_PATH` | path | `logs/shield-events.ndjson` | NDJSON decision log ([schema](reference/telemetry.md)). Parent directories are created. CLI: `--event-log` |
 | `SHIELD_LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR` | `INFO` | Level of diagnostic logs (`shield` logger) on stderr. |
 | `SHIELD_LOG_FORMAT` | `text`, `json` | `text` | `json` writes one JSON object per diagnostic line for log shippers. |
 
-Policy files (thresholds, per-situation actions) arrive with the pipeline in
-M2 and will be documented here.
+Mode and policy have no command-line flags; set them in the environment, for
+example `SHIELD_MODE=enforce SHIELD_POLICY=strict injection-shield serve`.
+Policy files are described in the [policy reference](reference/policies.md).

@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M1 (proxy skeleton and demo agent) complete: an OpenAI-compatible proxy in front of Ollama that labels every message with its provenance and logs every decision in **monitor mode** (nothing is blocked yet), plus a LangGraph demo agent with fake tools and indirect-injection scenarios. Detection layers start in M2. Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M1 report](docs/milestones/M1.md).
+**Status:** milestone M2 (heuristic layer and normaliser) complete: the OpenAI-compatible proxy in front of Ollama now runs a text normaliser and 50 tested YAML signatures, logging every decision in **monitor mode** or blocking in **enforce mode** under a YAML policy. In the live demo, enforce mode blocks all three indirect-injection scenarios, including the exfiltration attack that succeeded in M1. On held-out data signatures alone reach precision 1.00 and recall 0.07; recall is the M3 classifier's job. Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M2 report](docs/milestones/M2.md) and [Evaluation](docs/evaluation.md).
 
 ## Quickstart (development)
 
@@ -293,11 +293,11 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M2 — Heuristic Layer + Normaliser (Week 3)
-- [ ] Normaliser (Section 8) with unit tests on obfuscation cases.
-- [ ] Signature engine with YAML rules, ≥ 40 signatures across injection, jailbreak, obfuscation, exfil.
-- [ ] Each signature has positive/negative test strings in `tests/signatures/` (detection-as-code).
+- [x] Normaliser (Section 8) with unit tests on obfuscation cases.
+- [x] Signature engine with YAML rules, ≥ 40 signatures across injection, jailbreak, obfuscation, exfil.
+- [x] Each signature has positive/negative test strings in `tests/signatures/` (detection-as-code).
 
-**Acceptance:** signatures 100% tested; heuristics alone measured on validation set (expect high precision, low recall).
+**Acceptance:** signatures 100% tested; heuristics alone measured on validation set (expect high precision, low recall). Evidence in the [M2 report](docs/milestones/M2.md). Signatures and policies ship inside the package (`shield/signatures/`, `shield/policies/`) rather than at the repository root ([ADR 0010](docs/decisions/0010-normaliser-and-signature-engine.md)).
 
 ---
 

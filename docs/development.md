@@ -23,13 +23,20 @@ with coverage.
 ```text
 injection-shield/
 ├── shield/                 # the Python package (import name: shield)
-│   ├── core/types.py       # Message, Provenance, Verdict, Decision
+│   ├── core/               # types, policy loader, aggregator, pipeline
+│   ├── layers/             # normaliser, signature engine, catalogue
+│   ├── signatures/         # built-in YAML signatures (package data)
+│   ├── policies/           # built-in YAML policies (package data)
 │   ├── proxy/              # FastAPI app, provenance, request schema, upstream client
 │   ├── telemetry/          # NDJSON event log and diagnostic logging
 │   ├── config.py           # typed settings (SHIELD_* env vars)
 │   └── cli.py              # `injection-shield` command
 ├── eval/demo_agent/        # LangGraph demo agent with fake tools (not shipped)
+├── eval/datasets/          # dataset downloaders, handcrafted set; external/ is git-ignored
+├── eval/heuristics_eval.py # precision, recall and FPR of the signatures
+├── eval/results/           # committed evaluation results
 ├── tests/                  # mirrors shield/ and eval/; pytest
+│   ├── signatures/         # positive and negative strings for every signature
 │   ├── support.py          # MemorySink, FakeUpstream, running_server()
 │   └── e2e/                # real-Ollama tests, deselected by default
 ├── docs/                   # this site (MkDocs Material)
@@ -122,8 +129,32 @@ bug, record why in an ADR.
   (< 100 ms) from AGENTS.md.
 
 Guides for adding the demo agent's tools are in [Demo agent](demo-agent.md#adding-a-tool-or-scenario).
-Guides for adding signatures, layers and defenses are added with the
-milestones that introduce them (M2 onwards).
+
+## Adding a signature
+
+Signatures are detection as code: a YAML rule plus test strings, reviewed
+like any other change.
+
+1. Pick the file by category in `shield/signatures/` and the next free id
+   (`SIG-INJ-`, `SIG-JB-`, `SIG-OBF-`, `SIG-EXF-`). The
+   [signature reference](reference/signatures.md) documents every field.
+2. Write the narrowest pattern that catches the attack. Use bounded gaps
+   (`.{0,40}`), never `.*` or `.+`, and do not nest variable repeats; the
+   loader rejects both. Write invisible characters as escapes (`\U0001F513`),
+   never literally.
+3. Set `applies_to` to the roles where the text appears: `tool` for
+   untrusted data, `user` for direct attacks, `assistant` for model output.
+4. Add positive **and** negative strings in the matching file under
+   `tests/signatures/`. Every `any:` alternative needs at least one positive
+   string; negatives should be the benign text most likely to be confused
+   with the attack.
+5. Run `uv run pytest tests/signatures`, regenerate the catalogue in
+   `docs/reference/signatures.md` with `uv run injection-shield signatures`,
+   and re-run `uv run python -m eval.heuristics_eval` to check the false-positive
+   rate did not move.
+
+Do not tune rules on the deepset **test** split: it is the held-out measure
+([Evaluation](evaluation.md)).
 
 ## Building the docs
 

@@ -7,18 +7,20 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Component | Module | Status |
 |---|---|---|
 | Core types (`Message`, `Provenance`, `Verdict`, `Decision`) | `shield/core/types.py` | **Built (M0)** |
-| OpenAI-compatible proxy (non-streaming), monitor mode | `shield/proxy/app.py`, `upstream.py`, `schemas.py` | **Built (M1)** |
+| OpenAI-compatible proxy (non-streaming) | `shield/proxy/app.py`, `upstream.py`, `schemas.py` | **Built (M1)** |
 | Provenance inference | `shield/proxy/provenance.py` | **Built (M1)** |
 | Settings and CLI | `shield/config.py`, `shield/cli.py` | **Built (M1)** |
 | Telemetry (NDJSON events, diagnostics) | `shield/telemetry/` | **Built (M1)** |
 | Demo agent with fake tools | `eval/demo_agent/` | **Built (M1)** |
-| Pipeline, aggregator, policy loader, `enforce` mode | `shield/core/` | Planned (M2) |
+| Pipeline, aggregator, policy loader | `shield/core/pipeline.py`, `aggregator.py`, `policy.py` | **Built (M2)** |
+| `monitor` and `enforce` modes, block responses | `shield/proxy/app.py`, `enforcement.py` | **Built (M2)** |
 | Streaming pass-through with output guard | `shield/proxy/streaming.py` | Planned (M5) |
-| Normaliser and signature engine | `shield/layers/normalizer.py`, `heuristics.py` | Planned (M2) |
+| Normaliser and signature engine (50 rules) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
 | ML classifier (ONNX) | `shield/layers/classifier.py` | Planned (M3) |
 | Spotlighting | `shield/layers/spotlight.py` | Planned (M4) |
 | Tool-call policy and output guard | `shield/layers/tool_policy.py`, `output_guard.py` | Planned (M5) |
-| Evaluation harness | `eval/` | Planned (M6) |
+| Heuristics evaluation and dataset download | `eval/heuristics_eval.py`, `eval/datasets/` | **Built (M2)** |
+| Full evaluation harness (garak, PyRIT, AgentDojo) | `eval/` | Planned (M6) |
 | Dashboard | `dashboard/` | Planned (M7) |
 
 ## Components
@@ -91,7 +93,7 @@ sequenceDiagram
     S->>S: Log NDJSON event with all verdicts
 ```
 
-## The proxy as built in M1
+## The proxy as built (M1 and M2)
 
 ```mermaid
 sequenceDiagram
@@ -105,13 +107,17 @@ sequenceDiagram
     A->>A: Read body (≤ max_request_bytes), parse_chat_request()
     A->>P: infer_messages(messages)
     P-->>A: Message(role, content, provenance, source) per message
-    A->>A: decide() → Decision(allow)  (no layers yet)
-    A->>L: one request event per message (hash, provenance, source)
-    A->>U: forward body without x-shield-* fields
-    U-->>A: chat completion (or upstream error, passed back as is)
-    A->>A: observe_response(): parse choices, tool calls (fail closed)
-    A->>L: one response event per choice
-    A-->>C: upstream body unchanged + x-shield-request-id
+    A->>A: Pipeline.inspect_request(): normalise, match signatures, apply policy
+    A->>L: one request event per message (hash, provenance, verdicts, action)
+    alt enforce mode and any message blocked
+        A-->>C: content_filter completion + x-shield-action: block (model not called)
+    else
+        A->>U: forward body without x-shield-* fields
+        U-->>A: chat completion (or upstream error, passed back as is)
+        A->>A: observe_response(), then Pipeline.inspect_response() per choice
+        A->>L: one response event per choice
+        A-->>C: body (blocked choices replaced in enforce mode) + x-shield-action
+    end
 ```
 
 * **`schemas.py`** validates only what the shield needs (`model`,
@@ -122,8 +128,17 @@ sequenceDiagram
   failures become HTTP 502/504 with safe messages.
 * **`telemetry/logger.py`** defines the event schema and the file sink
   ([reference](reference/telemetry.md)).
-* `ChatHandler._decide()` is where the M2 pipeline plugs in. Choices behind
-  this design are in [ADR 0008](decisions/0008-proxy-and-telemetry.md).
+* **`core/pipeline.py`** decides which text is scanned and under which policy
+  rule: untrusted content as indirect injection, trusted user text as direct
+  injection, the answer and tool-call arguments as output. Trusted system and
+  assistant messages are not scanned ([policy reference](reference/policies.md)).
+* **`layers/normalizer.py` and `layers/heuristics.py`** produce the views and
+  run the YAML signatures on each ([ADR 0010](decisions/0010-normaliser-and-signature-engine.md)).
+* **`core/aggregator.py` and `core/policy.py`** turn verdicts into an action
+  per context ([ADR 0011](decisions/0011-policy-and-enforcement.md)).
+* **`proxy/enforcement.py`** builds the `content_filter` completion returned
+  when the shield blocks. Proxy design choices are in
+  [ADR 0008](decisions/0008-proxy-and-telemetry.md).
 
 ## Decision model
 

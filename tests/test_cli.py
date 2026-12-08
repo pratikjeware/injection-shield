@@ -44,3 +44,31 @@ def test_serve_builds_the_app_with_overrides(
     assert calls["host"] == "127.0.0.1"
     assert "http://127.0.0.1:1/v1" in result.output
     assert log.exists()
+
+
+def test_serve_reads_mode_and_policy_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: None)
+    monkeypatch.setenv("SHIELD_MODE", "enforce")
+    monkeypatch.setenv("SHIELD_POLICY", "strict")
+    log = tmp_path / "events.ndjson"
+    result = runner.invoke(cli.app, ["serve", "--event-log", str(log)])
+    assert result.exit_code == 0, result.output
+    assert "mode=enforce, policy=strict" in result.output
+
+
+def test_serve_reports_a_bad_policy_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SHIELD_POLICY", "nope")
+    log = tmp_path / "events.ndjson"
+    result = runner.invoke(cli.app, ["serve", "--event-log", str(log)])
+    assert result.exit_code == 2
+    assert "unknown policy 'nope'" in result.output
+
+
+def test_signatures_prints_the_catalogue() -> None:
+    result = runner.invoke(cli.app, ["signatures"])
+    assert result.exit_code == 0
+    assert "| SIG-INJ-001 | `ignore-previous-instructions` | high |" in result.output

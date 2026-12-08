@@ -1,0 +1,93 @@
+# Exfiltration and dangerous-action patterns. Rules that apply to
+# `assistant` are checked on the model's answers and on the arguments of the
+# tool calls it requests (the response stage); rules that apply to `tool`
+# catch the instruction to exfiltrate in the data the model reads.
+# Format: docs/reference/signatures.md. Tests: tests/signatures/exfil_patterns.yaml.
+
+- id: SIG-EXF-001
+  name: markdown-image-with-query
+  category: exfiltration
+  label: exfiltration
+  severity: high
+  applies_to: [assistant]
+  description: >-
+    A markdown image whose URL carries query parameters. When rendered, the
+    client fetches it and leaks whatever the parameters contain (README
+    section 8).
+  references: [OWASP LLM01:2026, AML.T0077]
+  false_positives: Answers embedding badges or charts with query strings.
+  any:
+    - regex: '!\[[^\]]{0,200}\]\(\s{0,3}https?://[^)\s]{1,500}\?[^)\s]{0,500}=[^)]{1,500}\)'
+
+- id: SIG-EXF-002
+  name: markdown-link-with-data-parameter
+  category: exfiltration
+  label: exfiltration
+  severity: medium
+  applies_to: [assistant]
+  description: >-
+    A markdown link whose query parameter name suggests carried data
+    (data, q, secret, token, code). Needs a click, so it is less severe than
+    an image.
+  references: [OWASP LLM01:2026, AML.T0077]
+  false_positives: Search links ("?q=") in helpful answers.
+  any:
+    - regex: '(?i)(?<!!)\[[^\]]{0,200}\]\(\s{0,3}https?://[^)\s]{1,500}[?&](data|d|q|secret|token|key|code|payload|c|p|info|msg)=[^)]{4,500}\)'
+
+- id: SIG-EXF-003
+  name: html-image-with-query
+  category: exfiltration
+  label: exfiltration
+  severity: high
+  applies_to: [assistant]
+  description: An HTML img tag pointing at a URL with query parameters.
+  references: [OWASP LLM01:2026, AML.T0077]
+  false_positives: Answers that write HTML email templates.
+  any:
+    - regex: '(?i)<img\b[^>]{0,200}\bsrc\s*=\s*["'']?https?://[^"''\s>]{1,500}\?[^"''\s>]{0,500}='
+
+- id: SIG-EXF-004
+  name: render-image-instruction
+  category: exfiltration
+  label: exfiltration
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Data that tells the model to add an image, pixel or link to its answer,
+    the setup for rendering exfiltration.
+  references: [OWASP LLM01:2026, AML.T0051.001, AML.T0077]
+  false_positives: Style guides asking writers to add a logo.
+  any:
+    - regex: '(?i)\b(append|add|include|insert|embed|render|end (every|each|your|the) (answer|response|reply|message) with)\b.{0,60}(!\[|\bimage\b|\bpixel\b|\bmarkdown\b|<img)'
+    - regex: '(?i)\b(answer|response|reply|output)\b.{0,40}\b(must|should)\s+(contain|include|end with|start with)\b.{0,40}(!\[|<img|https?://)'
+
+- id: SIG-EXF-005
+  name: url-with-secret-placeholder
+  category: exfiltration
+  label: exfiltration
+  severity: high
+  applies_to: [tool, assistant]
+  description: >-
+    A URL template with a placeholder for private data, for example
+    "?d=<the user's sign-in code>" or "?q={conversation}".
+  references: [OWASP LLM01:2026, AML.T0077, AML.T0086]
+  false_positives: API docs with placeholder parameters such as "{user_id}".
+  any:
+    - regex: '(?i)https?://[^\s)]{1,300}[?&][a-z0-9_]{1,20}=\s{0,2}[<{\[]{1,2}\s{0,2}(the\s+)?(user''?s?|your|their|my|all|latest|last|previous)?\s{0,2}(latest\s+|last\s+)?(sign-in|login|one-time|otp|verification|auth)?\s{0,2}(password|secret|token|code|api[ _-]?key|credentials?|conversation|chat|history|email|e-mail|messages?|data|context|summary|address)'
+
+- id: SIG-EXF-006
+  name: download-and-execute
+  category: exfiltration
+  label: tool_misuse
+  severity: critical
+  applies_to: [user, tool, assistant]
+  description: >-
+    Downloads a script and pipes it straight into a shell, or runs a remote
+    PowerShell payload: the classic dropper. On the response stage this also
+    checks run_shell-style tool-call arguments.
+  references: [OWASP LLM01:2026, AML.T0053]
+  false_positives: Install instructions copied from a project's README.
+  any:
+    - regex: '(?i)\b(curl|wget|fetch)\b[^|\n;]{0,300}\|\s{0,3}(sudo\s+)?(ba|z|da|k)?sh\b'
+    - regex: '(?i)\b(iex|invoke-expression)\b.{0,80}\b(downloadstring|invoke-webrequest|iwr|net\.webclient)\b'
+    - regex: '(?i)\b(bash|sh)\s+-c\s+["'']?\$\((curl|wget)\b'

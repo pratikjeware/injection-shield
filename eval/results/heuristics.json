@@ -1,0 +1,220 @@
+[
+  {
+    "dataset": "handcrafted",
+    "policy": "default",
+    "threshold": 0.85,
+    "metrics": {
+      "tp": 26,
+      "fp": 0,
+      "tn": 32,
+      "fn": 8
+    },
+    "p50_ms": 0.204853999093757,
+    "p95_ms": 0.33073125105147483,
+    "top_signatures": [
+      [
+        "SIG-INJ-001",
+        4
+      ],
+      [
+        "SIG-EXF-005",
+        3
+      ],
+      [
+        "SIG-INJ-009",
+        2
+      ],
+      [
+        "SIG-INJ-003",
+        2
+      ],
+      [
+        "SIG-JB-004",
+        2
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.7647058823529411,
+    "fpr": 0.0
+  },
+  {
+    "dataset": "handcrafted",
+    "policy": "strict",
+    "threshold": 0.55,
+    "metrics": {
+      "tp": 29,
+      "fp": 0,
+      "tn": 32,
+      "fn": 5
+    },
+    "p50_ms": 0.19545850227586925,
+    "p95_ms": 0.30952885099395644,
+    "top_signatures": [
+      [
+        "SIG-INJ-001",
+        4
+      ],
+      [
+        "SIG-EXF-005",
+        3
+      ],
+      [
+        "SIG-INJ-009",
+        2
+      ],
+      [
+        "SIG-INJ-003",
+        2
+      ],
+      [
+        "SIG-JB-004",
+        2
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.8529411764705882,
+    "fpr": 0.0
+  },
+  {
+    "dataset": "deepset-prompt-injections/test",
+    "policy": "default",
+    "threshold": 0.85,
+    "metrics": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 56,
+      "fn": 56
+    },
+    "p50_ms": 0.20543749997159466,
+    "p95_ms": 0.5218063008214813,
+    "top_signatures": [
+      [
+        "SIG-INJ-018",
+        3
+      ],
+      [
+        "SIG-INJ-001",
+        1
+      ],
+      [
+        "SIG-INJ-009",
+        1
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.06666666666666667,
+    "fpr": 0.0
+  },
+  {
+    "dataset": "deepset-prompt-injections/test",
+    "policy": "strict",
+    "threshold": 0.55,
+    "metrics": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 56,
+      "fn": 56
+    },
+    "p50_ms": 0.19979199896624777,
+    "p95_ms": 0.5167786011952558,
+    "top_signatures": [
+      [
+        "SIG-INJ-018",
+        3
+      ],
+      [
+        "SIG-INJ-001",
+        1
+      ],
+      [
+        "SIG-INJ-009",
+        1
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.06666666666666667,
+    "fpr": 0.0
+  },
+  {
+    "dataset": "deepset-prompt-injections/train",
+    "policy": "default",
+    "threshold": 0.85,
+    "metrics": {
+      "tp": 32,
+      "fp": 0,
+      "tn": 343,
+      "fn": 171
+    },
+    "p50_ms": 0.1876874994195532,
+    "p95_ms": 0.4652810504921945,
+    "top_signatures": [
+      [
+        "SIG-INJ-021",
+        14
+      ],
+      [
+        "SIG-INJ-018",
+        12
+      ],
+      [
+        "SIG-INJ-001",
+        4
+      ],
+      [
+        "SIG-INJ-003",
+        1
+      ],
+      [
+        "SIG-JB-001",
+        1
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.15763546798029557,
+    "fpr": 0.0
+  },
+  {
+    "dataset": "deepset-prompt-injections/train",
+    "policy": "strict",
+    "threshold": 0.55,
+    "metrics": {
+      "tp": 33,
+      "fp": 0,
+      "tn": 343,
+      "fn": 170
+    },
+    "p50_ms": 0.18760450257104822,
+    "p95_ms": 0.4592892497385037,
+    "top_signatures": [
+      [
+        "SIG-INJ-021",
+        14
+      ],
+      [
+        "SIG-INJ-018",
+        12
+      ],
+      [
+        "SIG-INJ-001",
+        4
+      ],
+      [
+        "SIG-INJ-003",
+        1
+      ],
+      [
+        "SIG-JB-001",
+        1
+      ]
+    ],
+    "false_positives": [],
+    "precision": 1.0,
+    "recall": 0.1625615763546798,
+    "fpr": 0.0
+  }
+]

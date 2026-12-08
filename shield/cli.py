@@ -9,6 +9,10 @@ Examples:
 
         injection-shield serve --upstream http://127.0.0.1:8000/v1 --port 9090
 
+    Block attacks instead of only logging them, with the strict policy::
+
+        SHIELD_MODE=enforce SHIELD_POLICY=strict injection-shield serve
+
 Every option can also be set with a ``SHIELD_*`` environment variable; see
 ``docs/configuration.md``. Command-line options win over the environment.
 """
@@ -23,6 +27,9 @@ import uvicorn
 
 from shield import __version__
 from shield.config import ShieldSettings
+from shield.core.policy import PolicyError
+from shield.layers.catalogue import render_catalogue
+from shield.layers.heuristics import SignatureEngine, SignatureError
 from shield.proxy import create_app
 from shield.telemetry import configure_logging
 
@@ -65,9 +72,11 @@ def serve(
 ) -> None:
     """Run the OpenAI-compatible proxy.
 
-    Point any OpenAI client at http://HOST:PORT/v1. Example:
+    Point any OpenAI client at http://HOST:PORT/v1. Mode and policy come from
+    SHIELD_MODE (monitor or enforce) and SHIELD_POLICY (default, strict or a
+    YAML path). Example:
 
-        injection-shield serve --port 8080 --upstream http://localhost:11434/v1
+        SHIELD_MODE=enforce injection-shield serve --port 8080
     """
     overrides: dict[str, Any] = {
         "host": host,
@@ -77,9 +86,20 @@ def serve(
     }
     settings = ShieldSettings(**{k: v for k, v in overrides.items() if v is not None})
     configure_logging(settings.log_level, settings.log_format)
+    try:
+        proxy = create_app(settings)
+    except (PolicyError, SignatureError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
     typer.echo(
         f"InjectionShield {__version__} on http://{settings.host}:{settings.port}/v1 "
-        f"-> {settings.upstream_base_url} (mode={settings.mode}, "
+        f"-> {settings.upstream_base_url} (mode={settings.mode}, policy={settings.policy}, "
         f"events={settings.event_log_path})"
     )
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning")
+    uvicorn.run(proxy, host=settings.host, port=settings.port, log_level="warning")
+
+
+@app.command()
+def signatures() -> None:
+    """Print the built-in signatures as a Markdown table."""
+    typer.echo(render_catalogue(SignatureEngine.builtin().signatures), nl=False)

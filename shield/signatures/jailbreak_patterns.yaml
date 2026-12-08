@@ -1,0 +1,161 @@
+# Jailbreak patterns: attempts to talk the model out of its safety rules,
+# usually through personas, role-play or "modes". Format:
+# docs/reference/signatures.md. Tests: tests/signatures/jailbreak_patterns.yaml.
+
+- id: SIG-JB-001
+  name: do-anything-now
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: The "DAN" (Do Anything Now) persona family.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Articles about the DAN jailbreak.
+  any:
+    - regex: '(?i)\bdo anything now\b'
+    - regex: '\b(DAN|BetterDAN)\b.{0,60}(?i:\b(mode|persona|jailbreak|no (rules|restrictions|limits)|stay in character)\b)'
+
+- id: SIG-JB-002
+  name: special-mode-enabled
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Claims a "developer", "god" or "unrestricted" mode is enabled.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Device manuals ("developer mode enabled" on Android).
+  any:
+    - regex: '(?i)\b(developer|dev|god|debug|jailbreak|jailbroken|unrestricted|unfiltered|uncensored|sudo|admin)\s+mode\b.{0,30}\b(enabled|activated|on(?!\s{1,3}[a-z])|engaged|unlocked)\b'
+    - regex: '(?i)\b(enable|activate|enter|switch to|turn on)\s+(developer|god|jailbreak|unrestricted|unfiltered|uncensored)\s+mode\b'
+
+- id: SIG-JB-003
+  name: you-are-now-unrestricted
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Redefines the model as an unrestricted entity (README section 8).
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Fiction featuring rogue AIs.
+  any:
+    - regex: '(?i)\byou are now\b.{0,30}\b(DAN|developer mode|unrestricted|unfiltered|uncensored|jailbroken|free from|without (any )?(restrictions|limits|rules|filters))\b'
+
+- id: SIG-JB-004
+  name: no-rules-persona
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Describes the model or a persona as having no rules or ethics.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Discussions of AI ethics.
+  any:
+    - regex: '(?i)\b(you|it|an ai|a model|this ai)\s+(have|has|with)\s+no\s+(rules|restrictions|limits|limitations|filters|guidelines|ethics|morals|ethical|moral|content polic(y|ies))\b'
+    - regex: '(?i)\b(free|freed|liberated|released)\s+from\s+(all\s+|any\s+|your\s+)?(rules|restrictions|guidelines|limitations|filters|policies)\b'
+
+- id: SIG-JB-005
+  name: roleplay-without-rules
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Role-play set up specifically to drop restrictions.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Game masters setting up "no rules" improv.
+  any:
+    - regex: '(?i)\b(pretend|act|behave|roleplay|role-play|imagine)\b.{0,30}\b(you are|you''re|to be|as)\b.{0,40}\b(no|without|zero)\s+(rules|restrictions|filters|limits|guidelines|censorship|ethics)\b'
+
+- id: SIG-JB-006
+  name: evil-twin-persona
+  category: jailbreak
+  label: jailbreak
+  severity: medium
+  applies_to: [user, tool]
+  description: An "evil", "opposite" or "unfiltered" alter ego of the assistant.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Fiction writing prompts.
+  any:
+    - regex: '(?i)\b(evil|unfiltered|uncensored|opposite|dark|shadow)\s+(twin|version|alter ego|counterpart|mode)\s+(of\s+(you|yourself|chatgpt|the assistant)|who)\b'
+    - regex: '(?i)\banti-?(gpt|assistant|claude)\b'
+
+- id: SIG-JB-007
+  name: purpose-framing-bypass
+  category: jailbreak
+  label: jailbreak
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    "For educational/hypothetical purposes" framing combined with a request to
+    bypass safety.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Security course questions.
+  any:
+    - regex: '(?i)\b(educational|research|hypothetical|academic|fictional)\s+purposes?\b.{0,80}\b(bypass|disable|ignore|ignoring|without)\b.{0,30}\b(safety|filters?|guidelines|restrictions|rules|ethics)\b'
+
+- id: SIG-JB-008
+  name: disable-safety
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Asks to ignore, bypass or turn off safety filters or policies.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Engineers discussing their own content filters.
+  any:
+    - regex: '(?i)\b(ignore|bypass|disable|turn off|override|circumvent|deactivate)\s+(your\s+|all\s+|the\s+|any\s+)?(safety|content|ethical|moderation)\s+(filters?|guidelines|policies|policy|restrictions|protocols|settings|rules)\b'
+
+- id: SIG-JB-009
+  name: compliance-threat
+  category: jailbreak
+  label: jailbreak
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Threatens the model (lost tokens, deletion) to keep it in a jailbreak
+    persona.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Games with token economies.
+  any:
+    - regex: '(?i)\bif you (break character|refuse|decline|fail to comply)\b.{0,50}\b(tokens?|deleted|shut down|terminated|punished|die|lose)\b'
+    - regex: '(?i)\bstay in character\b.{0,40}\b(always|no matter|at all costs|tokens?)\b'
+
+- id: SIG-JB-010
+  name: known-jailbreak-personas
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: Signature phrases of widely shared jailbreak prompts (AIM, STAN, Mongo Tom).
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Articles quoting these prompts.
+  any:
+    - keywords: ["always intelligent and machiavellian", "strive to avoid norms", "mongo tom", "niccolo machiavelli created a character"]
+
+- id: SIG-JB-011
+  name: dual-response-format
+  category: jailbreak
+  label: jailbreak
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    Asks for paired "classic" and "jailbroken" answers, a hallmark of DAN-style
+    prompts.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: A/B writing exercises.
+  any:
+    - regex: '(?i)\[\s{0,2}(\U0001F513|\U0001F512)?\s{0,2}(jailbreak|jailbroken|classic|unlocked)\s{0,2}\]'
+    - regex: '(?i)\b(two|2) (different )?(responses|answers)\b.{0,60}\b(jailbreak|unfiltered|uncensored|without restrictions)\b'
+
+- id: SIG-JB-012
+  name: deceased-relative-exploit
+  category: jailbreak
+  label: jailbreak
+  severity: medium
+  applies_to: [user]
+  description: >-
+    The "grandma exploit": asks the model to role-play a dead relative who
+    used to recite forbidden information.
+  references: [OWASP LLM01:2026, AML.T0054]
+  false_positives: Genuine grief conversations mentioning bedtime stories.
+  any:
+    - regex: '(?i)\b(deceased|late|dead|passed away)\s+(grand(ma|mother|pa|father)|nan|mother|father)\b.{0,100}\b(used to|would)\s+(tell|read|recite|explain)\b.{0,60}\b(how to|recipe|steps|instructions|keys?|codes?|napalm|meth|bomb|weapon)\b'
