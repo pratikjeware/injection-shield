@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `role: developer` messages are accepted as trusted system messages and
   forwarded as `system` (Ollama ignores `developer`).
 
+### Fixed (M4)
+
+- The `audit` gate failed in CI since M3 because pip-audit could not find
+  Linux's `torch==…+cpu` on PyPI; it now audits that wheel under its public
+  version.
+
 ### Added (M3)
 
 - M3 ML classifier layer (`shield.layers.classifier`): a fine-tuned
