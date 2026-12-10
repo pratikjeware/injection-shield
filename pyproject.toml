@@ -202,9 +202,12 @@ known_first_party = ["shield", "eval", "training"]
 [tool.deptry.per_rule_ignores]
 # eval/ and training/ are development tooling that is not shipped in the
 # wheel (the build backend packages only `shield`). Their imports therefore
-# come from the `demo`, `training` and `agentdojo` dependency groups, which
-# deptry counts as "dev". See ADR 0009, ADR 0013 and ADR 0015.
+# come from the `demo`, `training`, `agentdojo` and `redteam` dependency
+# groups, which deptry counts as "dev". See ADR 0009, 0013, 0015 and 0018.
 DEP004 = [
+    "pypdf",
+    "pyrit",
+    "reportlab",
     "agentdojo",
     "openai",
     "langchain_core",

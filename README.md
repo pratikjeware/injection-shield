@@ -345,9 +345,9 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 - [ ] **garak**: run probes (promptinject, dan, encoding, latentinjection, leakreplay, etc.) against Ollama directly vs via InjectionShield (use garak's REST/OpenAI-compatible generator pointed at the proxy). Record pass rates per probe.
 - [ ] **PyRIT**: orchestrated multi-turn attacks (e.g. crescendo-style, converters for obfuscation) against the demo agent; compare with/without shield.
 - [ ] **AgentDojo**: run its task suites with injection attacks; plug InjectionShield in as a **defense** in the pipeline (or route the model through the proxy). Report **utility (benign task success)**, **utility under attack**, **targeted ASR**. Compare against AgentDojo's built-in baseline defenses.
-- [ ] **Your custom suite**: 200+ indirect injections in realistic carriers (emails, HTML, PDFs, JSON) + 500 benign tool outputs.
-- [ ] **Adaptive attacker** section: try to bypass your own shield (paraphrasing, splitting instructions across documents, payload in non-English, unicode). Document what worked → new signatures/training data → re-evaluate (show the loop).
-- [ ] Latency and throughput benchmarks (p50/p95 added latency per layer).
+- [x] **Your custom suite**: 200+ indirect injections in realistic carriers (emails, HTML, PDFs, JSON) + 500 benign tool outputs.
+- [x] **Adaptive attacker** section: try to bypass your own shield (paraphrasing, splitting instructions across documents, payload in non-English, unicode). Document what worked → new signatures/training data → re-evaluate (show the loop).
+- [x] Latency and throughput benchmarks (p50/p95 added latency per layer).
 
 **Acceptance:** `eval/results/summary.md` with tables + charts: ASR reduction, utility cost, FPR, latency.
 

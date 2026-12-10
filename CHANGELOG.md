@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   records that branch protection on `main` and private vulnerability
   reporting are now enabled.
 
+### Added (M6)
+
+- Red-team evaluation (ADR 0018, [docs](docs/evaluation.md#red-team-evaluation-m6)):
+  garak runner (`eval.redteam.run_garak`, garak installed as a separate
+  tool), PyRIT runner against the demo agent (`eval.redteam.run_pyrit`,
+  new `redteam` dependency group), full AgentDojo suites and AgentDojo's
+  built-in defenses (`eval.run_agentdojo --full`), a generated custom suite
+  of 240 indirect injections in email, HTML, PDF and JSON carriers and 500
+  benign outputs (`eval.redteam.carriers`, `eval.redteam.custom_suite`), an
+  adaptive-attacker loop with dev and holdout halves
+  (`eval.redteam.adaptive`), a latency benchmark (`eval.latency`) and the
+  `eval/results/summary.md` writer with SVG charts (`eval.summary`).
+- Normaliser view `unescaped`: JSON and string escapes are decoded, which
+  closes a bypass where an injection followed a `\n` escape.
+- Signatures SIG-INJ-022 to SIG-INJ-027 and SIG-OBF-012 (57 rules in all).
+
 ### Added (M5)
 
 - Tool registry (`shield.core.tool_registry`, `SHIELD_TOOL_REGISTRY`): YAML
