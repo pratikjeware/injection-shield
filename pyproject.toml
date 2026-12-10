@@ -61,6 +61,12 @@ docs = [
     "mkdocs>=1.6.1,<2",
     "mkdocs-material>=9.8",
 ]
+redteam = [
+    "pypdf>=6.10",
+    "pyrit==1.2.1",
+    "reportlab>=4.4",
+    "types-reportlab>=5.1.0.20261204",
+]
 training = [
     "huggingface-hub>=2.6.0",
     "onnx>=1.23.2",
@@ -77,7 +83,7 @@ requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv]
-default-groups = ["dev", "docs", "demo", "training", "agentdojo"]
+default-groups = ["dev", "docs", "demo", "training", "agentdojo", "redteam"]
 
 # CI runs on Linux without a GPU: take torch from PyTorch's CPU-only index
 # there, so the training code is type-checked and tested without CUDA
