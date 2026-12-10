@@ -1,0 +1,15 @@
+# Default tool registry: no tool is known, so every tool is treated as a sink.
+#
+# Taint, secret and personal-data checks therefore apply to every tool call.
+# No allowlists are set, so destinations are only checked for taint (a
+# recipient, URL or account that came from untrusted content), never refused
+# for being unlisted. Write a registry for your agent to mark read-only tools
+# as non-sinks and to add schemas and allowlists.
+# Reference: docs/reference/tool-registry.md
+name: default
+description: Treat every tool as a sink with no schema and no allowlists.
+unknown_tools:
+  sink: true
+  risk: medium
+output:
+  allowed_domains: []

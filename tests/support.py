@@ -54,6 +54,67 @@ def completion(content: str | None = "Hello!", tool_calls: object = None) -> dic
     }
 
 
+def stream_chunks(
+    content: str | None = "Hello!", tool_calls: object = None, pieces: int = 3
+) -> list[dict[str, Any]]:
+    """Split a completion into OpenAI ``chat.completion.chunk`` objects.
+
+    The text is cut into ``pieces`` roughly equal deltas; tool calls arrive
+    as a name delta followed by argument deltas, like Ollama and OpenAI send.
+    """
+    meta = {
+        "id": "chatcmpl-1",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": "qwen3:8b",
+    }
+
+    def chunk(delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
+        return {**meta, "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+    chunks = [chunk({"role": "assistant", "content": ""})]
+    text = content or ""
+    step = max(1, -(-len(text) // pieces))
+    chunks += [chunk({"content": text[i : i + step]}) for i in range(0, len(text), step)]
+    for position, call in enumerate(cast("list[dict[str, Any]]", tool_calls or [])):
+        function = call["function"]
+        head = {"index": position, "id": call["id"], "type": "function"}
+        chunks.append(
+            chunk(
+                {"tool_calls": [{**head, "function": {"name": function["name"], "arguments": ""}}]}
+            )
+        )
+        arguments = function["arguments"]
+        half = len(arguments) // 2
+        for part in (arguments[:half], arguments[half:]):
+            chunks.append(
+                chunk({"tool_calls": [{"index": position, "function": {"arguments": part}}]})
+            )
+    chunks.append(chunk({}, "tool_calls" if tool_calls else "stop"))
+    return chunks
+
+
+def sse_response(chunks: Sequence[Mapping[str, Any]]) -> httpx2.Response:
+    """Encode chunks as an upstream server-sent-event response."""
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    return httpx2.Response(
+        200, content=body.encode(), headers={"content-type": "text/event-stream"}
+    )
+
+
+def answer(
+    content: str | None = "Hello!", tool_calls: object = None
+) -> Callable[[httpx2.Request], httpx2.Response]:
+    """An upstream handler that answers streamed or not, as the request asks."""
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        if json.loads(request.content).get("stream"):
+            return sse_response(stream_chunks(content, tool_calls))
+        return httpx2.Response(200, json=completion(content, tool_calls))
+
+    return handle
+
+
 MODELS = {"object": "list", "data": [{"id": "qwen3:8b", "object": "model", "owned_by": "library"}]}
 
 
@@ -61,9 +122,7 @@ MODELS = {"object": "list", "data": [{"id": "qwen3:8b", "object": "model", "owne
 class FakeUpstream:
     """An httpx transport that answers like Ollama and records requests."""
 
-    chat: Callable[[httpx2.Request], httpx2.Response] = field(
-        default=lambda _: httpx2.Response(200, json=completion())
-    )
+    chat: Callable[[httpx2.Request], httpx2.Response] = field(default_factory=answer)
     requests: list[httpx2.Request] = field(default_factory=list)
 
     def handle(self, request: httpx2.Request) -> httpx2.Response:

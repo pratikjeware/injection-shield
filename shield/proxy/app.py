@@ -7,13 +7,16 @@ Endpoints:
   upstream, inspect the answer, log, return it.
 * ``GET /v1/models``: pass the upstream's model list through.
 
-Inspection is the :class:`~shield.core.pipeline.Pipeline` (signatures plus
-policy). In ``monitor`` mode every decision is logged and traffic passes
-unchanged; in ``enforce`` mode a blocked request is answered by the shield
-without calling the model, flagged untrusted content is sanitized, and a
-blocked answer is replaced (:mod:`shield.proxy.enforcement`,
-:mod:`shield.proxy.rewrite`). Spotlighting, when configured, applies in both
-modes. ``docs/architecture.md`` shows the flow.
+Inspection is the :class:`~shield.core.pipeline.Pipeline` (signatures,
+classifier, tool-call policy, output guard and policy). In ``monitor`` mode
+every decision is logged and traffic passes unchanged; in ``enforce`` mode a
+blocked request is answered by the shield without calling the model, flagged
+untrusted content is sanitized, a blocked answer is replaced, the output
+guard's edits are applied, and tool calls that need the user's confirmation
+are paused until the client replays the request with the confirmation token
+(:mod:`shield.proxy.enforcement`, :mod:`shield.proxy.rewrite`,
+:mod:`shield.proxy.confirmation`). Spotlighting, when configured, applies in
+both modes. ``docs/architecture.md`` shows the flow.
 
 Example:
     Run with the CLI (``injection-shield serve``) or any ASGI server::
@@ -34,20 +37,42 @@ from typing import Any
 
 import httpx2
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from shield import __version__
 from shield.config import Mode, ShieldSettings
-from shield.core import Action, Decision, Message, Role
+from shield.core import Action, Decision, Label, Layer, Message, Role, Verdict
 from shield.core.aggregator import most_severe
-from shield.core.pipeline import Pipeline
+from shield.core.pipeline import Conversation, Pipeline, ResponseReview
 from shield.layers.spotlight import Spotlight
-from shield.proxy.enforcement import blocked_completion, withhold_choices
+from shield.layers.taint import TaintStore
+from shield.layers.tool_policy import ToolCall
+from shield.proxy.confirmation import MAX_TOKEN_LENGTH, ConfirmationStore
+from shield.proxy.enforcement import (
+    CONFIRM_HEADER,
+    CONFIRMATION_FIELD,
+    FINISH_REASON,
+    RESPONSE_BLOCKED,
+    blocked_completion,
+    confirmation_request,
+    edit_choices,
+    sanitized_message,
+)
 from shield.proxy.errors import InvalidRequestError, ProxyError, UpstreamError
 from shield.proxy.provenance import infer_messages, message_text, strip_shield_fields
 from shield.proxy.rewrite import rewrite_messages
 from shield.proxy.schemas import ChatCompletionRequest, parse_chat_request
-from shield.proxy.upstream import UpstreamClient
+from shield.proxy.streaming import (
+    DONE_EVENT,
+    ChoiceState,
+    StreamAssembler,
+    TextGate,
+    completion_events,
+    iter_sse_data,
+    parse_chunk,
+    sse_event,
+)
+from shield.proxy.upstream import UpstreamClient, UpstreamResponse, UpstreamStream
 from shield.telemetry import (
     EventSink,
     GuardEvent,
@@ -64,7 +89,10 @@ logger = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "x-shield-request-id"
 SESSION_ID_HEADER = "x-shield-session-id"
 ACTION_HEADER = "x-shield-action"
+CONFIRMATION_HEADER = "x-shield-confirmation"
 MAX_SESSION_ID_LENGTH = 128
+CONFIRMED_REASON = "CONFIRMED tool calls released after the user confirmed them"
+_SEVERITY = {Action.ALLOW: 0, Action.SANITIZE: 1, Action.REQUIRE_CONFIRMATION: 2, Action.BLOCK: 3}
 
 
 def _elapsed_ms(start: float) -> float:
@@ -89,14 +117,34 @@ class ResponseChoice:
     """One choice of an upstream completion, ready for inspection.
 
     Attributes:
-        seen: Its content-free description for telemetry.
+        message: Its content-free description for telemetry.
         content: The assistant's text.
-        arguments: The raw argument strings of its tool calls.
+        calls: Its tool calls.
     """
 
-    seen: Observed
+    message: MessageInfo
     content: str
-    arguments: tuple[str, ...]
+    calls: tuple[ToolCall, ...]
+
+    def observed(self, review: ResponseReview | None = None) -> Observed:
+        """Describe the choice for telemetry, with the tool-call policy's view."""
+        if review is None:
+            infos = tuple(
+                ToolCallInfo(name=c.name, arguments_sha256=sha256_hex(c.arguments))
+                for c in self.calls
+            )
+        else:
+            infos = tuple(
+                ToolCallInfo(
+                    name=call.name,
+                    arguments_sha256=sha256_hex(call.arguments),
+                    sink=report.sink,
+                    tainted_args=report.tainted_args,
+                    risk=report.risk.value,
+                )
+                for call, report in zip(self.calls, review.tool_calls, strict=True)
+            )
+        return Observed(self.message, infos)
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,14 +213,14 @@ def message_info(message: Message, index: int | None) -> MessageInfo:
     )
 
 
-def _tool_call(call: object) -> tuple[ToolCallInfo, str]:
+def _tool_call(call: object) -> ToolCall:
     function = call.get("function") if isinstance(call, Mapping) else None
     name = function.get("name") if isinstance(function, Mapping) else None
     arguments = function.get("arguments") if isinstance(function, Mapping) else None
     if not isinstance(name, str) or not isinstance(arguments, str):
         msg = "the upstream returned a tool call without a function name and arguments"
         raise UpstreamError(502, msg, code="upstream_bad_response")
-    return ToolCallInfo(name=name, arguments_sha256=sha256_hex(arguments)), arguments
+    return ToolCall(name, arguments)
 
 
 def observe_response(body: object) -> list[ResponseChoice]:
@@ -205,9 +253,8 @@ def observe_response(body: object) -> list[ResponseChoice]:
         if not isinstance(calls, list):
             msg = "the upstream returned tool_calls that is not a list"
             raise UpstreamError(502, msg, code="upstream_bad_response")
-        parsed = [_tool_call(call) for call in calls]
-        seen = Observed(message_info(content, None), tuple(info for info, _ in parsed))
-        observed.append(ResponseChoice(seen, content.content, tuple(a for _, a in parsed)))
+        parsed = tuple(_tool_call(call) for call in calls)
+        observed.append(ResponseChoice(message_info(content, None), content.content, parsed))
     return observed
 
 
@@ -240,38 +287,39 @@ class ChatHandler:
         sink: EventSink,
         pipeline: Pipeline,
     ) -> None:
-        """Store the collaborators."""
+        """Store the collaborators and start empty taint and confirmation stores."""
         self._settings = settings
         self._upstream = upstream
         self._sink = sink
         self._pipeline = pipeline
+        self._taint = TaintStore()
+        self._confirmations = ConfirmationStore(settings.confirmation_ttl_s)
 
-    async def handle(
-        self, raw_body: bytes, session_id: str | None, request_id: str
-    ) -> JSONResponse:
+    async def handle(self, raw_body: bytes, headers: ShieldHeaders, request_id: str) -> Response:
         """Validate, inspect, log, forward, inspect the answer, log.
 
         Args:
             raw_body: The HTTP request body.
-            session_id: The client's session identifier, if it sent one.
+            headers: The shield's request headers (session, confirmation).
             request_id: Identifier shared by every event of this request.
 
         Returns:
             The upstream's response (or its error response) unchanged, except
             in ``enforce`` mode: a blocked request gets the shield's own
-            completion and blocked answer choices are replaced. The
-            ``x-shield-action`` header says ``sanitize`` when untrusted
-            content was replaced before forwarding.
+            completion, blocked answer choices are replaced, the output
+            guard's edits are applied and tool calls that need confirmation
+            are paused. ``x-shield-action`` names the most severe action.
 
         Raises:
-            ProxyError: If the request is invalid or the upstream fails.
+            ProxyError: If the request is invalid, a confirmation token is
+                not valid, or the upstream fails.
         """
         start = time.perf_counter()
         request = parse_chat_request(raw_body, self._settings.max_messages)
         messages = infer_messages(request.messages)
         ctx = RequestContext(
             request_id,
-            session_id,
+            headers.session_id,
             request.model,
             self._settings.mode,
             self._pipeline.policy.name,
@@ -283,27 +331,295 @@ class ChatHandler:
             ctx.emit(decision, Stage.REQUEST, inspect_ms, Observed(message_info(message, index)))
         if self._enforces(most_severe(decisions), Action.BLOCK):
             body = blocked_completion(request_id, request.model, created=int(time.time()))
-            return _respond(body, 200, request_id, Action.BLOCK)
+            return _answer(body, request, request_id, Action.BLOCK)
+        if headers.confirm_token is not None:
+            released = self._release(headers.confirm_token, ctx, start)
+            return _answer(released, request, request_id, Action.ALLOW)
         sanitized = {i for i, d in enumerate(decisions) if self._enforces(d, Action.SANITIZE)}
         spotlight = Spotlight.fresh(self._settings.spotlight)
         forward = _forward_body(request, messages, sanitized, spotlight)
-        upstream = await self._upstream.chat_completions(forward)
         passed = Action.SANITIZE if sanitized else Action.ALLOW
+        if request.stream:
+            conversation = self._conversation(messages, headers.session_id)
+            return await self._stream(forward, conversation, ctx, passed)
+        upstream = await self._upstream.chat_completions(forward)
         if not httpx2.codes.is_success(upstream.status_code):
             return _respond(upstream.body, upstream.status_code, request_id, passed)
+        conversation = self._conversation(messages, headers.session_id)
         choices = observe_response(upstream.body)
-        answers = [self._pipeline.inspect_response(c.content, c.arguments) for c in choices]
+        reviews = [
+            self._pipeline.review_response(c.content, c.calls, conversation) for c in choices
+        ]
         added_ms = max(_elapsed_ms(start) - upstream.elapsed_ms, 0.0)
-        for choice, decision in zip(choices, answers, strict=True):
-            ctx.emit(decision, Stage.RESPONSE, added_ms, choice.seen)
-        blocked = {i for i, d in enumerate(answers) if self._enforces(d, Action.BLOCK)}
-        if blocked:
-            body = withhold_choices(upstream.body, blocked, request_id)
-            return _respond(body, upstream.status_code, request_id, Action.BLOCK)
-        return _respond(upstream.body, upstream.status_code, request_id, passed)
+        for choice, review in zip(choices, reviews, strict=True):
+            ctx.emit(review.decision, Stage.RESPONSE, added_ms, choice.observed(review))
+        if self._settings.mode is not Mode.ENFORCE:
+            return _respond(upstream.body, upstream.status_code, request_id, passed)
+        return self._enforce_response(upstream.body, choices, reviews, ctx, passed)
+
+    def _conversation(self, messages: list[Message], session_id: str | None) -> Conversation:
+        conversation = Conversation.of(messages)
+        if session_id is None:
+            return conversation
+        return conversation.with_taint(self._taint.remember(session_id, conversation.taint))
+
+    def _enforce_response(
+        self,
+        body: Mapping[str, Any],
+        choices: list[ResponseChoice],
+        reviews: list[ResponseReview],
+        ctx: RequestContext,
+        passed: Action,
+    ) -> JSONResponse:
+        edits: dict[int, dict[str, Any]] = {}
+        paused: list[int] = []
+        for position, review in enumerate(reviews):
+            action = review.decision.action
+            if action is Action.BLOCK:
+                notice = RESPONSE_BLOCKED.format(request_id=ctx.request_id)
+                edits[position] = {
+                    "message": {"role": "assistant", "content": notice},
+                    "finish_reason": FINISH_REASON,
+                }
+                continue
+            if review.text != choices[position].content:
+                message = body["choices"][position]["message"]
+                edits[position] = {"message": sanitized_message(message, review.text)}
+            if action is Action.REQUIRE_CONFIRMATION:
+                paused.append(position)
+        release = edit_choices(body, edits)
+        worst = max([passed, *(r.decision.action for r in reviews)], key=_SEVERITY.__getitem__)
+        if not paused:
+            return _respond(release, 200, ctx.request_id, worst)
+        return self._pause(release, paused, reviews, ctx)
+
+    def _pause(
+        self,
+        release: dict[str, Any],
+        paused: list[int],
+        reviews: list[ResponseReview],
+        ctx: RequestContext,
+    ) -> JSONResponse:
+        edit, details = self._hold(release, paused, reviews, ctx)
+        body = edit_choices(release, dict.fromkeys(paused, edit))
+        body[CONFIRMATION_FIELD] = details
+        response = _respond(body, 200, ctx.request_id, Action.REQUIRE_CONFIRMATION)
+        response.headers[CONFIRMATION_HEADER] = details["token"]
+        return response
+
+    def _hold(
+        self,
+        release: dict[str, Any],
+        paused: list[int],
+        reviews: Mapping[int, ResponseReview] | list[ResponseReview],
+        ctx: RequestContext,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Store ``release`` and build the confirmation request for it."""
+        verdicts = tuple(v for p in paused for v in reviews[p].decision.verdicts)
+        token = self._confirmations.create(release, verdicts, ctx.session_id)
+        calls = [
+            {"name": call["function"]["name"], "arguments": call["function"]["arguments"]}
+            for p in paused
+            for call in release["choices"][p]["message"].get("tool_calls") or []
+        ]
+        reasons = [
+            reason.split(" ", 1)[1]
+            for p in paused
+            for finding_verdict in reviews[p].decision.verdicts
+            if finding_verdict.layer in {Layer.TOOL_POLICY, Layer.OUTPUT_GUARD}
+            for reason in finding_verdict.reasons
+        ]
+        return confirmation_request(
+            ctx.request_id, token, calls, reasons, self._confirmations.ttl_s
+        )
+
+    def _release(self, token: str, ctx: RequestContext, start: float) -> Mapping[str, Any]:
+        pending = self._confirmations.take(token, ctx.session_id)
+        if pending is None:
+            msg = "the confirmation token is unknown, expired, already used or from another session"
+            raise InvalidRequestError(400, msg, code="invalid_confirmation", param=CONFIRM_HEADER)
+        confirmed = Verdict(
+            score=0.0, label=Label.BENIGN, reasons=(CONFIRMED_REASON,), layer=Layer.TOOL_POLICY
+        )
+        decision = Decision(action=Action.ALLOW, verdicts=(*pending.verdicts, confirmed))
+        for choice in observe_response(pending.body):
+            ctx.emit(decision, Stage.RESPONSE, _elapsed_ms(start), choice.observed())
+        return pending.body
+
+    async def _stream(
+        self,
+        forward: dict[str, Any],
+        conversation: Conversation,
+        ctx: RequestContext,
+        passed: Action,
+    ) -> Response:
+        opened = await self._upstream.open_stream(forward)
+        if isinstance(opened, UpstreamResponse):
+            return _respond(opened.body, opened.status_code, ctx.request_id, passed)
+        relay = (
+            self._enforce_stream(opened, conversation, ctx)
+            if self._settings.mode is Mode.ENFORCE
+            else self._monitor_stream(opened, conversation, ctx)
+        )
+        return _stream_response(relay, ctx.request_id, passed)
+
+    async def _monitor_stream(
+        self, stream: UpstreamStream, conversation: Conversation, ctx: RequestContext
+    ) -> AsyncIterator[bytes]:
+        """Pass chunks through as they arrive; inspect and log at the end."""
+        assembler = StreamAssembler()
+        try:
+            async for payload in iter_sse_data(stream.lines()):
+                assembler.feed(parse_chunk(payload))
+                yield b"data: " + payload.encode() + b"\n\n"
+        except UpstreamError as exc:
+            yield _stream_error(exc)
+            return
+        finally:
+            await stream.aclose()
+        yield DONE_EVENT
+        for state in assembler.choices.values():
+            start = time.perf_counter()
+            choice, review = self._review_state(state, conversation)
+            ctx.emit(review.decision, Stage.RESPONSE, _elapsed_ms(start), choice.observed(review))
+
+    async def _enforce_stream(
+        self, stream: UpstreamStream, conversation: Conversation, ctx: RequestContext
+    ) -> AsyncIterator[bytes]:
+        """Release guarded text at safe boundaries and judge tool calls at the end."""
+        assembler = StreamAssembler()
+        relayed: dict[int, _Relayed] = {}
+        try:
+            async for payload in iter_sse_data(stream.lines()):
+                chunk = parse_chunk(payload)
+                touched = assembler.feed(chunk)
+                if not touched and chunk.get("usage") is not None:
+                    yield sse_event(chunk)
+                for state in touched:
+                    entry = relayed.setdefault(state.index, _Relayed(self._gate(conversation)))
+                    for event in self._advance(state, entry, assembler, conversation, ctx):
+                        yield event
+        except UpstreamError as exc:
+            yield _stream_error(exc)
+            return
+        finally:
+            await stream.aclose()
+        for state in assembler.choices.values():
+            entry = relayed.setdefault(state.index, _Relayed(self._gate(conversation)))
+            if not entry.done:
+                entry.done = True
+                for event in self._finish(state, entry.gate, assembler, conversation, ctx):
+                    yield event
+        yield DONE_EVENT
+
+    def _advance(
+        self,
+        state: ChoiceState,
+        entry: _Relayed,
+        assembler: StreamAssembler,
+        conversation: Conversation,
+        ctx: RequestContext,
+    ) -> list[bytes]:
+        """Release what a choice's latest chunk made safe; close it if it finished."""
+        if entry.done:
+            return []
+        text = state.text
+        released = entry.gate.push(text[entry.seen :])
+        entry.seen = len(text)
+        events = (
+            [sse_event(assembler.chunk(state.index, {"content": released}))] if released else []
+        )
+        if state.finish_reason is not None:
+            entry.done = True
+            events += self._finish(state, entry.gate, assembler, conversation, ctx)
+        return events
+
+    def _gate(self, conversation: Conversation) -> TextGate:
+        return TextGate(lambda text: self._pipeline.guard_text(text, conversation))
+
+    def _review_state(
+        self, state: ChoiceState, conversation: Conversation
+    ) -> tuple[ResponseChoice, ResponseReview]:
+        choice = observe_response({"choices": [{"message": state.message()}]})[0]
+        return choice, self._pipeline.review_response(choice.content, choice.calls, conversation)
+
+    def _finish(
+        self,
+        state: ChoiceState,
+        gate: TextGate,
+        assembler: StreamAssembler,
+        conversation: Conversation,
+        ctx: RequestContext,
+    ) -> list[bytes]:
+        """Judge a finished choice and return its closing events."""
+        start = time.perf_counter()
+        rest = gate.flush()
+        choice, review = self._review_state(state, conversation)
+        ctx.emit(review.decision, Stage.RESPONSE, _elapsed_ms(start), choice.observed(review))
+        action = review.decision.action
+        index = state.index
+        if gate.blocked or action is Action.BLOCK:
+            notice = RESPONSE_BLOCKED.format(request_id=ctx.request_id)
+            text = f"\n\n{notice}" if gate.released else notice
+            return [sse_event(assembler.chunk(index, {"content": text}, FINISH_REASON))]
+        events = [sse_event(assembler.chunk(index, {"content": rest}))] if rest else []
+        message = {**state.message(), "content": review.text}
+        if action is Action.REQUIRE_CONFIRMATION:
+            release = {
+                **assembler.meta,
+                "object": "chat.completion",
+                "choices": [{"index": 0, "message": message, "finish_reason": state.finish_reason}],
+            }
+            edit, details = self._hold(release, [0], [review], ctx)
+            closing = assembler.chunk(
+                index, {"content": f"\n\n{edit['message']['content']}"}, "stop"
+            )
+            closing[CONFIRMATION_FIELD] = details
+            return [*events, sse_event(closing)]
+        calls = message.get("tool_calls") or []
+        if calls:
+            delta = {"tool_calls": [{**call, "index": i} for i, call in enumerate(calls)]}
+            events.append(sse_event(assembler.chunk(index, delta)))
+        events.append(sse_event(assembler.chunk(index, {}, state.finish_reason or "stop")))
+        return events
 
     def _enforces(self, decision: Decision, action: Action) -> bool:
         return self._settings.mode is Mode.ENFORCE and decision.action is action
+
+
+@dataclass
+class _Relayed:
+    """Streaming progress of one choice: its gate, text seen, and whether it closed."""
+
+    gate: TextGate
+    seen: int = 0
+    done: bool = False
+
+
+def _answer(
+    body: Mapping[str, Any], request: ChatCompletionRequest, request_id: str, action: Action
+) -> Response:
+    """Send a completion the shield wrote itself, streamed if the client asked."""
+    if request.stream:
+        return _stream_response(completion_events(body), request_id, action)
+    return _respond(body, 200, request_id, action)
+
+
+def _stream_response(
+    events: AsyncIterator[bytes] | list[bytes], request_id: str, action: Action
+) -> StreamingResponse:
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={REQUEST_ID_HEADER: request_id, ACTION_HEADER: action.value},
+    )
+
+
+def _stream_error(exc: UpstreamError) -> bytes:
+    logger.warning("upstream stream failed", extra={"code": exc.code})
+    return sse_event(
+        {"error": {"message": exc.message, "type": "upstream_error", "code": exc.code}}
+    )
 
 
 def _respond(body: object, status_code: int, request_id: str, action: Action) -> JSONResponse:
@@ -314,12 +630,34 @@ def _respond(body: object, status_code: int, request_id: str, action: Action) ->
     )
 
 
-def _session_id(request: Request) -> str | None:
-    value = request.headers.get(SESSION_ID_HEADER)
-    if value is not None and len(value) > MAX_SESSION_ID_LENGTH:
-        msg = f"{SESSION_ID_HEADER} must be at most {MAX_SESSION_ID_LENGTH} characters"
-        raise InvalidRequestError(400, msg, code="invalid_session_id")
-    return value
+@dataclass(frozen=True, slots=True)
+class ShieldHeaders:
+    """The shield's own request headers.
+
+    Attributes:
+        session_id: ``x-shield-session-id``, if sent.
+        confirm_token: ``x-shield-confirm``, if sent.
+    """
+
+    session_id: str | None = None
+    confirm_token: str | None = None
+
+    @classmethod
+    def read(cls, request: Request) -> ShieldHeaders:
+        """Read and bound the headers of ``request``.
+
+        Raises:
+            InvalidRequestError: If a header is too long.
+        """
+        session_id = request.headers.get(SESSION_ID_HEADER)
+        if session_id is not None and len(session_id) > MAX_SESSION_ID_LENGTH:
+            msg = f"{SESSION_ID_HEADER} must be at most {MAX_SESSION_ID_LENGTH} characters"
+            raise InvalidRequestError(400, msg, code="invalid_session_id")
+        token = request.headers.get(CONFIRM_HEADER)
+        if token is not None and len(token) > MAX_TOKEN_LENGTH:
+            msg = f"{CONFIRM_HEADER} must be at most {MAX_TOKEN_LENGTH} characters"
+            raise InvalidRequestError(400, msg, code="invalid_confirmation")
+        return cls(session_id, token)
 
 
 async def _read_bounded_body(request: Request, limit: int) -> bytes:
@@ -359,7 +697,9 @@ def create_app(
         SignatureError: If the configured signatures cannot be loaded.
         ClassifierError: If the configured classifier bundle cannot be loaded.
     """
-    pipeline = Pipeline.builtin(settings.policy, settings.signatures_dir, settings.classifier_dir)
+    pipeline = Pipeline.builtin(
+        settings.policy, settings.signatures_dir, settings.classifier_dir, settings.tool_registry
+    )
     headers = {}
     if settings.upstream_api_key is not None:
         headers["Authorization"] = f"Bearer {settings.upstream_api_key.get_secret_value()}"
@@ -386,6 +726,7 @@ def create_app(
                 "policy": pipeline.policy.name,
                 "classifier": pipeline.has_classifier,
                 "spotlight": settings.spotlight,
+                "tool_registry": pipeline.registry.name,
             },
         )
         yield
@@ -401,10 +742,10 @@ def create_app(
         return JSONResponse(exc.to_body(), status_code=exc.status_code)
 
     @app.post("/v1/chat/completions")
-    async def chat_completions(request: Request) -> JSONResponse:
+    async def chat_completions(request: Request) -> Response:
         request_id = f"req-{uuid.uuid4().hex}"
         body = await _read_bounded_body(request, settings.max_request_bytes)
-        return await chat.handle(body, _session_id(request), request_id)
+        return await chat.handle(body, ShieldHeaders.read(request), request_id)
 
     @app.get("/v1/models")
     async def list_models() -> JSONResponse:
@@ -425,12 +766,14 @@ def create_app_from_env() -> FastAPI:
 
 __all__ = [
     "ACTION_HEADER",
+    "CONFIRMATION_HEADER",
     "REQUEST_ID_HEADER",
     "SESSION_ID_HEADER",
     "ChatHandler",
     "Observed",
     "RequestContext",
     "ResponseChoice",
+    "ShieldHeaders",
     "create_app",
     "create_app_from_env",
     "message_info",

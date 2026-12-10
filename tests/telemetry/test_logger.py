@@ -44,7 +44,15 @@ def test_ndjson_uses_readme_field_names() -> None:
     assert data["event"] == {"kind": "guard_decision", "stage": "request", "action": "allow"}
     assert data["message"]["provenance"] == "untrusted"
     assert data["verdicts"][0]["layer"] == "heuristics"
-    assert data["tool_calls"] == [{"name": "send_email", "arguments_sha256": "1" * 64}]
+    assert data["tool_calls"] == [
+        {
+            "name": "send_email",
+            "arguments_sha256": "1" * 64,
+            "sink": None,
+            "tainted_args": [],
+            "risk": None,
+        }
+    ]
     assert data["policy"] is None
     assert "\n" not in _event().to_ndjson()
 

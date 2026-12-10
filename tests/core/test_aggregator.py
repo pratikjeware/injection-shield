@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from shield.core import Action, Decision, Label, Layer, Verdict
-from shield.core.aggregator import aggregate, most_severe
+from shield.core.aggregator import Finding, aggregate, combine, most_severe
 from shield.core.policy import Context, Policy, load_policy
 
 DEFAULT = load_policy("default")
@@ -120,3 +120,21 @@ def test_most_severe_keeps_the_first_of_equal_decisions() -> None:
     first = Decision(action=Action.BLOCK, verdicts=(_verdict(0.9),))
     second = Decision(action=Action.BLOCK, verdicts=(_verdict(1.0),))
     assert most_severe([first, second]) is first
+
+
+def test_combine_takes_the_most_severe_action_and_keeps_all_verdicts() -> None:
+    tool = Verdict(
+        score=1.0, label=Label.EXFILTRATION, reasons=("TOOL-X x",), layer=Layer.TOOL_POLICY
+    )
+    sig = Verdict(score=0.8, label=Label.INJECTION, reasons=("SIG-1 s",), layer=Layer.HEURISTICS)
+    base = Decision(action=Action.SANITIZE, verdicts=(sig,))
+    decision = combine(base, [Finding(tool, Action.REQUIRE_CONFIRMATION)])
+    assert decision.action is Action.REQUIRE_CONFIRMATION
+    assert decision.verdicts == (sig, tool)
+    assert combine(base, []) == base
+    assert (
+        combine(
+            Decision(action=Action.BLOCK, verdicts=(sig,)), [Finding(tool, Action.ALLOW)]
+        ).action
+        is Action.BLOCK
+    )

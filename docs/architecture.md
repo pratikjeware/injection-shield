@@ -7,18 +7,19 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Component | Module | Status |
 |---|---|---|
 | Core types (`Message`, `Provenance`, `Verdict`, `Decision`) | `shield/core/types.py` | **Built (M0)** |
-| OpenAI-compatible proxy (non-streaming) | `shield/proxy/app.py`, `upstream.py`, `schemas.py` | **Built (M1)** |
+| OpenAI-compatible proxy | `shield/proxy/app.py`, `upstream.py`, `schemas.py` | **Built (M1)**; streaming in M5 |
 | Provenance inference | `shield/proxy/provenance.py` | **Built (M1)** |
 | Settings and CLI | `shield/config.py`, `shield/cli.py` | **Built (M1)** |
 | Telemetry (NDJSON events, diagnostics) | `shield/telemetry/` | **Built (M1)** |
 | Demo agent with fake tools | `eval/demo_agent/` | **Built (M1)** |
 | Pipeline, aggregator, policy loader | `shield/core/pipeline.py`, `aggregator.py`, `policy.py` | **Built (M2)** |
 | `monitor` and `enforce` modes, block responses | `shield/proxy/app.py`, `enforcement.py` | **Built (M2)** |
-| Streaming pass-through with output guard | `shield/proxy/streaming.py` | Planned (M5) |
+| Streaming with the output guard (safe-boundary buffering) | `shield/proxy/streaming.py` | **Built (M5)** |
 | Normaliser and signature engine (50 rules) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
 | ML classifier (int8 ONNX, sliding windows) | `shield/layers/classifier.py` | **Built (M3)** |
 | Spotlighting (provenance notice, delimit, datamark, encode) and sanitize | `shield/layers/spotlight.py`, `shield/proxy/rewrite.py` | **Built (M4)** |
-| Tool-call policy and output guard | `shield/layers/tool_policy.py`, `output_guard.py` | Planned (M5) |
+| Tool registry, taint tracking, tool-call policy, output guard | `shield/core/tool_registry.py`, `shield/layers/taint.py`, `sensitive.py`, `tool_policy.py`, `output_guard.py` | **Built (M5)** |
+| Confirmation of paused tool calls | `shield/proxy/confirmation.py` | **Built (M5)** |
 | Heuristics evaluation and dataset download | `eval/heuristics_eval.py`, `eval/datasets/` | **Built (M2)** |
 | Classifier training pipeline (data, augmentation, training, export) | `training/` | **Built (M3)** |
 | Classifier evaluation against the ProtectAI baseline | `eval/classifier_eval.py` | **Built (M3)** |
@@ -96,7 +97,7 @@ sequenceDiagram
     S->>S: Log NDJSON event with all verdicts
 ```
 
-## The proxy as built (M1 to M4)
+## The proxy as built (M1 to M5)
 
 ```mermaid
 sequenceDiagram
@@ -118,11 +119,22 @@ sequenceDiagram
         A->>A: rewrite_messages(): sanitize flagged untrusted messages (enforce), spotlight untrusted content
         A->>U: forward body without x-shield-* fields
         U-->>A: chat completion (or upstream error, passed back as is)
-        A->>A: observe_response(), then Pipeline.inspect_response() per choice
+        A->>A: observe_response(), then Pipeline.review_response() per choice:<br/>signatures, tool-call policy (taint, registry), output guard
         A->>L: one response event per choice
-        A-->>C: body (blocked choices replaced in enforce mode) + x-shield-action
+        alt enforce and a tool call needs confirmation
+            A-->>C: confirmation request + shield_confirmation (token)
+            C->>A: same request + x-shield-confirm: token
+            A-->>C: the stored completion, tool calls included
+        else
+            A-->>C: body (blocked choices replaced, guard edits applied in enforce mode) + x-shield-action
+        end
     end
 ```
+
+With `stream: true` the same layers run on a stream: chunks pass through
+in `monitor` mode; in `enforce` mode text is released at safe boundaries
+after the output guard, and tool calls are held until the choice finishes
+([ADR 0017](decisions/0017-output-guard-and-streaming.md)).
 
 * **`schemas.py`** validates only what the shield needs (`model`,
   `messages`, `stream`); all other OpenAI parameters pass through.
@@ -148,8 +160,17 @@ sequenceDiagram
 * **`core/aggregator.py` and `core/policy.py`** turn verdicts into an action
   per context: any layer reaching its own threshold triggers it
   ([ADR 0011](decisions/0011-policy-and-enforcement.md)).
+* **`core/tool_registry.py`, `layers/taint.py`, `layers/tool_policy.py`**
+  judge each tool call against the registry and the request's untrusted
+  content ([ADR 0016](decisions/0016-tool-call-policy.md),
+  [tool registry reference](reference/tool-registry.md)).
+* **`layers/output_guard.py`** removes unlisted images and data-carrying
+  links, redacts secrets and identifiers, and detects system-prompt leaks
+  ([ADR 0017](decisions/0017-output-guard-and-streaming.md)).
+* **`proxy/confirmation.py` and `proxy/streaming.py`** hold paused tool
+  calls for confirmation and run the guard on streamed answers.
 * **`proxy/enforcement.py`** builds the `content_filter` completion returned
-  when the shield blocks. Proxy design choices are in
+  when the shield blocks, and the confirmation request. Proxy design choices are in
   [ADR 0008](decisions/0008-proxy-and-telemetry.md).
 
 ## Decision model
@@ -171,11 +192,14 @@ positives before enforcing.
 
 ## Taint tracking (L3)
 
-Every message is tagged with provenance. When the model emits a tool call to
-a **sink** (`send_email`, `http_post`, `run_shell`, `write_file`,
-`transfer_funds`) after untrusted content has entered the context, and the
-arguments overlap with that untrusted content or contain secrets or PII, the
-policy blocks or asks for confirmation. This is a pragmatic approximation of
+Every message is tagged with provenance. The shield fingerprints untrusted
+content (URLs, domains, email addresses, identifiers, hashed five-word runs)
+and, when the model emits a tool call to a **sink** (a tool the registry
+marks as one; unknown tools count as sinks), checks whether a destination or
+content in its arguments came from that untrusted content, whether it holds
+secrets or personal data, and whether a destination is off the tool's
+allowlist. The policy then allows, blocks or asks for confirmation
+([ADR 0016](decisions/0016-tool-call-policy.md)). This is a pragmatic approximation of
 the information-flow control in CaMeL (see [Background](background.md#camel-debenedetti-et-al-2025-defeating-prompt-injections-by-design));
 the threat model lists what it misses.
 

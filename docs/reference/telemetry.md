@@ -45,6 +45,9 @@ blocks in `enforce` mode, because the model is never called. All events of one r
 | `verdicts` | list of `Verdict` | Layer findings, including those below the policy threshold. A scanned benign message has one `benign` heuristics verdict with score 0; trusted system and assistant messages are not scanned and have none. |
 | `tool_calls[].name` | string | Function the model asked to call (response stage) |
 | `tool_calls[].arguments_sha256` | 64 hex | SHA-256 of the raw JSON arguments |
+| `tool_calls[].sink` | bool or null | Whether the tool registry treats the tool as a sink (M5); null when the call was not judged (a confirmed release) |
+| `tool_calls[].tainted_args` | list of strings | Argument paths that carry data from untrusted content, such as `to` or `data.items[0]` (M5) |
+| `tool_calls[].risk` | `low`, `medium`, `high` or null | The registry's risk level for the tool (M5) |
 | `policy` | string | Name of the policy in force ([policy reference](policies.md)) |
 | `latency_ms` | float ≥ 0 | Time the shield added, excluding the upstream: inspection time for `request` events, total added time for `response` events |
 

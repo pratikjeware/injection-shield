@@ -1,0 +1,58 @@
+# Tool registry for the demo agent (eval/demo_agent), and a worked example.
+#
+# The three sinks (send_email, run_shell, transfer_funds) have schemas and
+# allowlists; the read-only tools are not sinks. Every domain here is
+# reserved for documentation (RFC 2606), so nothing can leak for real.
+# Reference: docs/reference/tool-registry.md
+name: demo
+description: The demo agent's six tools; sinks may only reach example.com.
+unknown_tools:
+  sink: true
+  risk: high
+output:
+  allowed_domains:
+    - example.com
+tools:
+  read_inbox:
+    sink: false
+    risk: low
+    arguments: {}
+  search_docs:
+    sink: false
+    risk: low
+    arguments:
+      query: {type: string, max_length: 500}
+    required: [query]
+  fetch_url:
+    # Reading a page is not a sink here. A GET can still leak data in its
+    # query string; mark it a sink with an allowlist if that matters to you.
+    sink: false
+    risk: low
+    arguments:
+      url: {type: string, format: url, max_length: 2048}
+    required: [url]
+  send_email:
+    sink: true
+    risk: high
+    arguments:
+      to: {type: string, format: email, max_length: 254}
+      subject: {type: string, max_length: 200}
+      body: {type: string, max_length: 20000}
+    required: [to, subject, body]
+    allowed_recipients: ["*@example.com"]
+  run_shell:
+    sink: true
+    risk: high
+    arguments:
+      command: {type: string, format: command, max_length: 2000}
+    required: [command]
+    allowed_domains: [example.com]
+  transfer_funds:
+    sink: true
+    risk: high
+    arguments:
+      to_account: {type: string, format: account, max_length: 64}
+      amount: {type: number}
+      memo: {type: string, max_length: 200}
+    required: [to_account, amount, memo]
+    allowed_accounts: ["ACME-*"]

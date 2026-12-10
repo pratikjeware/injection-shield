@@ -14,7 +14,7 @@ supersedes the old one and update the old one's status.
 | [0005](0005-mkdocs-material.md) | MkDocs Material for documentation | Accepted |
 | [0006](0006-sandbox-for-untrusted-content.md) | Sandbox for untrusted content | Accepted |
 | [0007](0007-mit-licence.md) | MIT licence | Accepted |
-| [0008](0008-proxy-and-telemetry.md) | Proxy design, provenance fields and the telemetry schema | Accepted |
+| [0008](0008-proxy-and-telemetry.md) | Proxy design, provenance fields and the telemetry schema | Accepted (streaming refusal superseded by 0017) |
 | [0009](0009-demo-agent.md) | Demo agent: a hand-built LangGraph loop with in-memory fake tools | Accepted |
 | [0010](0010-normaliser-and-signature-engine.md) | Normaliser views and a YAML signature engine with ReDoS checks and fail-closed timeouts | Accepted |
 | [0011](0011-policy-and-enforcement.md) | YAML policies per context, per-message decisions, blocks as `content_filter` completions | Accepted |
@@ -22,6 +22,8 @@ supersedes the old one and update the old one's status.
 | [0013](0013-training-on-the-mac.md) | Train DeBERTa-v3-small with a script on the Apple GPU; safetensors only; typed numpy helpers | Accepted |
 | [0014](0014-classifier-layer.md) | int8 ONNX bundle with hash check, 512-token sliding windows with max score, optional `classifier_block` threshold | Accepted |
 | [0015](0015-spotlighting-and-sanitize.md) | `SHIELD_SPOTLIGHT` modes with a per-request boundary, `sanitize` for indirect content, `developer` as `system` | Accepted |
+| [0016](0016-tool-call-policy.md) | Tool registry YAML, unknown tools as sinks, hashed taint fingerprints, regex PII instead of Presidio, confirmation by replaying the stored answer | Accepted |
+| [0017](0017-output-guard-and-streaming.md) | Output guard that edits rather than refuses, streaming with safe-boundary buffering | Accepted |
 
 ## Template
 

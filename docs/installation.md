@@ -79,4 +79,4 @@ You should see a JSON list containing `qwen3:8b`. Record the model digest
 | Proxy answers `502 upstream_unreachable` | Ollama is not running or `SHIELD_UPSTREAM_BASE_URL` is wrong. Check `curl http://localhost:11434/v1/models`. |
 | Proxy answers `504 upstream_timeout` | The model took longer than `SHIELD_UPSTREAM_TIMEOUT_S` (default 300 s). The first call after `ollama pull` loads the model into memory and is slow. |
 | `address already in use` on start | Another process holds port 8080. Use `--port 9090`. |
-| Client error `streaming_not_supported` | Set `stream=False` in the client; streaming arrives in M5. |
+| Client error `invalid_confirmation` | The `x-shield-confirm` token expired (10 minutes by default), was already used, or the request has a different `x-shield-session-id`. Ask the model again to get a new one. |

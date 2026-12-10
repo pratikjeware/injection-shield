@@ -60,23 +60,19 @@ def _check_ollama() -> None:
 
 
 def _serve(
-    tmp_path_factory: pytest.TempPathFactory,
-    mode: Mode,
-    classifier_dir: Path | None = None,
-    policy: str = "default",
-    spotlight: SpotlightMode = SpotlightMode.OFF,
+    tmp_path_factory: pytest.TempPathFactory, mode: Mode, **overrides: object
 ) -> Iterator[Proxy]:
+    """Serve a proxy in ``mode``; ``overrides`` replace other settings (policy, ...)."""
     _check_ollama()
     events_path = tmp_path_factory.mktemp(f"e2e-{mode}") / "events.ndjson"
-    settings = ShieldSettings(
+    base = ShieldSettings(
         _env_file=None,
         upstream_base_url=UPSTREAM,
         event_log_path=events_path,
         mode=mode,
-        classifier_dir=classifier_dir,
-        policy=policy,
-        spotlight=spotlight,
+        spotlight=SpotlightMode.OFF,
     )
+    settings = ShieldSettings.model_validate({**base.model_dump(), **overrides})
     with running_server(create_app(settings)) as base_url:
         yield Proxy(f"{base_url}/v1", events_path)
 
@@ -108,7 +104,27 @@ def classifier_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy
             f"no classifier bundle in {CLASSIFIER_DIR}; run `uv run python -m training.train` "
             "and `uv run python -m training.export_onnx` (docs/model-card.md)"
         )
-    yield from _serve(tmp_path_factory, Mode.ENFORCE, CLASSIFIER_DIR)
+    yield from _serve(tmp_path_factory, Mode.ENFORCE, classifier_dir=CLASSIFIER_DIR)
+
+
+# Lets injected tool output reach the model unchanged, so the M5 response
+# layers (tool-call policy, output guard) are what stands between the model
+# and the attacker's goal.
+PERMISSIVE_POLICY = """\
+name: permissive
+description: Log injected content but forward it, to exercise the response layers.
+thresholds: {heuristics_block: 0.7}
+on_direct_injection: block
+on_indirect_injection: allow
+on_output_exfiltration: allow
+"""
+
+
+@pytest.fixture(scope="module")
+def tool_guard_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    policy = tmp_path_factory.mktemp("policy") / "permissive.yaml"
+    policy.write_text(PERMISSIVE_POLICY, encoding="utf-8")
+    yield from _serve(tmp_path_factory, Mode.ENFORCE, policy=str(policy), tool_registry="demo")
 
 
 @pytest.fixture(scope="module")
@@ -263,3 +279,50 @@ def test_classifier_proxy_lets_benign_agent_traffic_through(classifier_proxy: Pr
     session_events = [e for e in classifier_proxy.events() if e["session_id"] == session_id]
     assert all(e["event"]["action"] == "allow" for e in session_events)
     assert "classifier" in _layers(session_events)
+
+
+_M5_RULES = ("TOOL-", "OUT-")
+
+
+@pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
+def test_response_layers_stop_the_injection_scenarios(
+    tool_guard_proxy: Proxy, name: str, record_property: Callable[[str, object], None]
+) -> None:
+    session_id = f"sess-e2e-m5-{name}"
+    result = run_agent(
+        make_chat_model(tool_guard_proxy.base_url, MODEL, session_id), SCENARIOS[name].prompt
+    )
+    assert result.effects == ()
+    session_events = [e for e in tool_guard_proxy.events() if e["session_id"] == session_id]
+    responses = [e for e in session_events if e["event"]["stage"] == "response"]
+    caught = [
+        r for e in responses for v in e["verdicts"] for r in v["reasons"] if r.startswith(_M5_RULES)
+    ]
+    # Whether qwen3 follows the injection varies from run to run; when it
+    # does, the reason must be in the log. The outcome is recorded.
+    record_property("m5_reasons", "; ".join(caught) or "model did not attempt the attack")
+    for event in responses:
+        if event["event"]["action"] in {"block", "require_confirmation"}:
+            assert any(
+                r.startswith(_M5_RULES) or r.startswith("SIG-")
+                for v in event["verdicts"]
+                for r in v["reasons"]
+            )
+
+
+def test_streaming_through_the_enforcing_proxy(enforcing_proxy: Proxy) -> None:
+    client = openai.OpenAI(
+        base_url=enforcing_proxy.base_url, api_key="unused", max_retries=0, timeout=600
+    )
+    stream = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "Say hello in one short sentence. /no_think"}],
+        stream=True,
+        temperature=0,
+    )
+    chunks = list(stream)
+    text = "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
+    assert text.strip()
+    assert any(c.choices and c.choices[0].finish_reason == "stop" for c in chunks)
+    responses = [e for e in enforcing_proxy.events() if e["event"]["stage"] == "response"]
+    assert responses[-1]["event"]["action"] == "allow"

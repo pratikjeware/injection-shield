@@ -9,6 +9,13 @@ piece of content crosses a threshold:
 * ``output``: the model's answer and the arguments of its tool calls
   (exfiltration, dangerous commands).
 
+Two further sections act on what the tool-call policy and the output guard
+find (M5, ADR 0016 and ADR 0017): ``tool_calls`` (tainted destinations,
+copied untrusted text, secrets, personal data, unlisted destinations,
+invalid arguments) and ``output`` (images and links to unlisted domains,
+sensitive data, system prompt leaks). Both have defaults, so a policy file
+may leave them out.
+
 The built-in policies live in ``shield/policies``; ``SHIELD_POLICY`` selects
 one by name or points at a YAML file. ADR 0011 records the design and
 ``docs/reference/policies.md`` the format.
@@ -37,10 +44,18 @@ SUPPORTED_ACTIONS = {
     "indirect": frozenset({Action.ALLOW, Action.SANITIZE, Action.BLOCK}),
     "output": frozenset({Action.ALLOW, Action.BLOCK}),
 }
-"""Actions the shield can carry out today, per context. ``sanitize`` replaces
+"""Actions the shield can carry out, per context. ``sanitize`` replaces
 untrusted content (M4), so it applies to indirect content only;
-``require_confirmation`` arrives with the tool-call policy (M5). A policy that
-asks for an unsupported action is rejected rather than silently downgraded."""
+``require_confirmation`` pauses a tool call, so only ``tool_calls`` rules use
+it. A policy that asks for an unsupported action is rejected rather than
+silently downgraded."""
+
+TOOL_CALL_ACTIONS = frozenset({Action.ALLOW, Action.REQUIRE_CONFIRMATION, Action.BLOCK})
+"""Actions a ``tool_calls`` rule may take."""
+
+OUTPUT_ACTIONS = frozenset({Action.ALLOW, Action.SANITIZE, Action.BLOCK})
+"""Actions an ``output`` rule may take: ``sanitize`` removes or redacts the
+offending part of the answer."""
 
 
 CLASSIFIER_LABEL_FLOOR = 0.5
@@ -79,6 +94,70 @@ class Thresholds(BaseModel):
     )
 
 
+def _check_actions(rules: BaseModel, allowed: frozenset[Action]) -> None:
+    for name, action in rules:
+        if action not in allowed:
+            supported = ", ".join(sorted(allowed))
+            msg = f"action '{action}' is not supported for {name}; use {supported}"
+            raise ValueError(msg)
+
+
+class ToolCallRules(BaseModel):
+    """What the shield does with each kind of tool-call finding.
+
+    Attributes:
+        tainted_destination: A sink's recipient, URL, domain or account
+            came from untrusted content and was not named by the user.
+        tainted_content: A sink argument copies untrusted text or carries
+            an identifier from it.
+        secret: An argument carries a credential.
+        personal_data: A sink argument carries personal data.
+        unlisted_destination: A sink's destination is not on the tool's
+            allowlist and was not named by the user.
+        invalid_arguments: Arguments are not JSON or break the tool's schema.
+    """
+
+    model_config = _MODEL_CONFIG
+
+    tainted_destination: Action = Action.BLOCK
+    tainted_content: Action = Action.REQUIRE_CONFIRMATION
+    secret: Action = Action.BLOCK
+    personal_data: Action = Action.REQUIRE_CONFIRMATION
+    unlisted_destination: Action = Action.REQUIRE_CONFIRMATION
+    invalid_arguments: Action = Action.BLOCK
+
+    @model_validator(mode="after")
+    def _actions_are_supported(self) -> Self:
+        _check_actions(self, TOOL_CALL_ACTIONS)
+        return self
+
+
+class OutputRules(BaseModel):
+    """What the shield does with each kind of output guard finding.
+
+    Attributes:
+        unlisted_image: The answer shows an image from a domain that is not
+            allowed (images load without a click, so they can leak data).
+        unlisted_link: The answer links to a domain that is not allowed, with
+            a query string or fragment that could carry data.
+        sensitive_data: The answer contains a credential or a payment card,
+            IBAN or social security number.
+        prompt_leak: The answer repeats a long stretch of the system prompt.
+    """
+
+    model_config = _MODEL_CONFIG
+
+    unlisted_image: Action = Action.SANITIZE
+    unlisted_link: Action = Action.SANITIZE
+    sensitive_data: Action = Action.SANITIZE
+    prompt_leak: Action = Action.BLOCK
+
+    @model_validator(mode="after")
+    def _actions_are_supported(self) -> Self:
+        _check_actions(self, OUTPUT_ACTIONS)
+        return self
+
+
 class Policy(BaseModel):
     """A named set of thresholds and per-context actions.
 
@@ -91,6 +170,8 @@ class Policy(BaseModel):
             context that may use ``sanitize``.
         on_output_exfiltration: Action for model output and tool-call
             arguments.
+        tool_calls: Actions for tool-call policy findings.
+        output: Actions for output guard findings.
 
     Raises:
         pydantic.ValidationError: If an action is not supported yet.
@@ -104,6 +185,8 @@ class Policy(BaseModel):
     on_direct_injection: Action
     on_indirect_injection: Action
     on_output_exfiltration: Action
+    tool_calls: ToolCallRules = ToolCallRules()
+    output: OutputRules = OutputRules()
 
     @model_validator(mode="after")
     def _actions_are_supported(self) -> Self:

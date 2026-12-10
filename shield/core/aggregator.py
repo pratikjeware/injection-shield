@@ -14,6 +14,7 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from shield.core.policy import Context, Policy
 from shield.core.types import Action, Decision, Label, Layer, Verdict
@@ -52,6 +53,47 @@ def _reaches(verdict: Verdict, threshold: float | None) -> bool:
     return (
         threshold is not None and verdict.label is not Label.BENIGN and verdict.score >= threshold
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    """A verdict that carries its own action.
+
+    The tool-call policy and the output guard map each kind of finding to an
+    action directly (``tool_calls`` and ``output`` policy rules), rather than
+    through a score threshold.
+
+    Attributes:
+        verdict: The explanation.
+        action: The action the policy assigns to it.
+    """
+
+    verdict: Verdict
+    action: Action
+
+
+def combine(decision: Decision, findings: Sequence[Finding]) -> Decision:
+    """Merge rule-based findings into a threshold-based decision.
+
+    Args:
+        decision: The decision from the score-based layers.
+        findings: Findings that carry their own action.
+
+    Returns:
+        The most severe of ``decision.action`` and the findings' actions,
+        with every verdict kept.
+
+    Example:
+        >>> v = Verdict(score=1.0, label=Label.EXFILTRATION, layer=Layer.TOOL_POLICY)
+        >>> combine(Decision(action=Action.ALLOW), [Finding(v, Action.BLOCK)]).action
+        <Action.BLOCK: 'block'>
+    """
+    action = decision.action
+    for finding in findings:
+        if _SEVERITY[finding.action] > _SEVERITY[action]:
+            action = finding.action
+    verdicts = decision.verdicts + tuple(f.verdict for f in findings)
+    return Decision(action=action, verdicts=verdicts)
 
 
 def most_severe(decisions: Iterable[Decision]) -> Decision:

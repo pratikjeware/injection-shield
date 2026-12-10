@@ -15,6 +15,10 @@ Which text is scanned, and as which role, follows the provenance model
 * The classifier, when configured, also scores direct and indirect content.
   It is trained on prompts and documents, not on model answers, so it does
   not score output (ADR 0014).
+* :meth:`Pipeline.review_response` adds the M5 layers to the answer: the
+  tool-call policy on each tool call (ADR 0016) and the output guard on the
+  text (ADR 0017), both judged against a :class:`Conversation` built from
+  the request.
 
 Example:
     >>> pipeline = Pipeline.builtin("default")
@@ -25,13 +29,75 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
-from shield.core.aggregator import aggregate
+from shield.core.aggregator import aggregate, combine
 from shield.core.policy import Context, Policy, load_policy
+from shield.core.tool_registry import ToolRegistry, load_registry
 from shield.core.types import Action, Decision, Message, Provenance, Role, Verdict
 from shield.layers.classifier import Classifier
 from shield.layers.heuristics import SignatureEngine
+from shield.layers.output_guard import GuardResult, OutputContext, OutputGuard
+from shield.layers.taint import Entity, EntityKind, TaintSet, entities_of
+from shield.layers.tool_policy import CallContext, ToolCall, ToolCallReport, ToolPolicy
+
+
+@dataclass(frozen=True, slots=True)
+class Conversation:
+    """What the response layers need to know about the request.
+
+    Attributes:
+        taint: Fingerprints of the untrusted messages (and, when a session
+            store is used, of the session's earlier untrusted content).
+        trusted: Entities named in trusted messages.
+        system_prompt: The trusted system messages, joined.
+    """
+
+    taint: TaintSet
+    trusted: frozenset[Entity]
+    system_prompt: str
+
+    @classmethod
+    def of(cls, messages: Sequence[Message]) -> Conversation:
+        """Build the conversation context from a request's messages.
+
+        Example:
+            >>> msgs = [Message.from_role(Role.USER, "Email bob@example.com")]
+            >>> Entity(EntityKind.EMAIL, "bob@example.com") in Conversation.of(msgs).trusted
+            True
+        """
+        taint = TaintSet()
+        for index, message in enumerate(messages):
+            if message.provenance is Provenance.UNTRUSTED:
+                taint.add(message.content, message.source or f"message {index}")
+        trusted = [m for m in messages if m.provenance is Provenance.TRUSTED]
+        system = "\n".join(m.content for m in trusted if m.role is Role.SYSTEM)
+        return cls(taint, frozenset(entities_of(m.content for m in trusted)), system)
+
+    def with_taint(self, taint: TaintSet) -> Conversation:
+        """Return a copy that uses ``taint`` (for example a session's merged taint)."""
+        return Conversation(taint, self.trusted, self.system_prompt)
+
+    @property
+    def trusted_domains(self) -> frozenset[str]:
+        """Domains named in trusted messages."""
+        return frozenset(e.value for e in self.trusted if e.kind is EntityKind.DOMAIN)
+
+
+@dataclass(frozen=True, slots=True)
+class ResponseReview:
+    """Everything the shield decided about one response choice.
+
+    Attributes:
+        decision: The combined decision of every layer.
+        text: The answer with the output guard's ``sanitize`` edits applied.
+        tool_calls: The tool-call policy's report for each tool call.
+    """
+
+    decision: Decision
+    text: str
+    tool_calls: tuple[ToolCallReport, ...]
 
 
 class Pipeline:
@@ -41,19 +107,30 @@ class Pipeline:
         engine: The signature engine.
         policy: The active policy.
         classifier: The ML classifier, or ``None`` to run heuristics only.
+        registry: The tool registry; the built-in ``default`` if ``None``.
     """
 
     def __init__(
-        self, engine: SignatureEngine, policy: Policy, classifier: Classifier | None = None
+        self,
+        engine: SignatureEngine,
+        policy: Policy,
+        classifier: Classifier | None = None,
+        registry: ToolRegistry | None = None,
     ) -> None:
         """Store the layers and the policy."""
         self._engine = engine
         self._policy = policy
         self._classifier = classifier
+        self._tools = ToolPolicy(registry or load_registry("default"), policy.tool_calls)
+        self._guard = OutputGuard(policy.output)
 
     @classmethod
     def builtin(
-        cls, policy: str, signatures_dir: Path | None = None, classifier_dir: Path | None = None
+        cls,
+        policy: str,
+        signatures_dir: Path | None = None,
+        classifier_dir: Path | None = None,
+        registry: str = "default",
     ) -> Pipeline:
         """Build a pipeline from a policy, the signatures and a classifier bundle.
 
@@ -63,6 +140,7 @@ class Pipeline:
                 the built-in set, or ``None`` for the built-in set.
             classifier_dir: A classifier bundle directory, or ``None`` to run
                 without the classifier.
+            registry: A built-in tool registry name or a registry file path.
 
         Returns:
             The pipeline.
@@ -73,7 +151,7 @@ class Pipeline:
             else SignatureEngine.from_directory(signatures_dir)
         )
         classifier = None if classifier_dir is None else Classifier.load(classifier_dir)
-        return cls(engine, load_policy(policy), classifier)
+        return cls(engine, load_policy(policy), classifier, load_registry(registry))
 
     @property
     def policy(self) -> Policy:
@@ -111,6 +189,44 @@ class Pipeline:
             The policy's decision about the answer and the arguments.
         """
         return self._decide([content, *tool_arguments], Role.ASSISTANT, Context.OUTPUT)
+
+    def review_response(
+        self, content: str, tool_calls: Sequence[ToolCall], conversation: Conversation
+    ) -> ResponseReview:
+        """Decide about one response choice with every response layer.
+
+        Args:
+            content: The assistant's text.
+            tool_calls: Its tool calls.
+            conversation: Taint, trusted entities and system prompt of the
+                request.
+
+        Returns:
+            The combined decision, the sanitized text and the tool-call
+            reports.
+        """
+        base = self.inspect_response(content, [call.arguments for call in tool_calls])
+        guarded = self._guard.inspect(content, self._output_context(conversation))
+        context = CallContext(conversation.taint, conversation.trusted)
+        reports = tuple(self._tools.evaluate(call, context) for call in tool_calls)
+        findings = [*guarded.findings, *(f for r in reports for f in r.findings)]
+        return ResponseReview(combine(base, findings), guarded.text, reports)
+
+    def guard_text(self, text: str, conversation: Conversation) -> GuardResult:
+        """Run only the output guard on ``text`` (used for streamed segments)."""
+        return self._guard.inspect(text, self._output_context(conversation))
+
+    def _output_context(self, conversation: Conversation) -> OutputContext:
+        return OutputContext(
+            self._tools.registry.output.allowed_domains,
+            conversation.trusted_domains,
+            conversation.system_prompt,
+        )
+
+    @property
+    def registry(self) -> ToolRegistry:
+        """The tool registry in use."""
+        return self._tools.registry
 
     @property
     def has_classifier(self) -> bool:
