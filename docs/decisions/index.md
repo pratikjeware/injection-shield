@@ -13,7 +13,7 @@ supersedes the old one and update the old one's status.
 | [0004](0004-quality-gate-and-ci.md) | Quality gate and CI design | Accepted |
 | [0005](0005-mkdocs-material.md) | MkDocs Material for documentation | Accepted |
 | [0006](0006-sandbox-for-untrusted-content.md) | Sandbox for untrusted content | Accepted |
-| [0007](0007-mit-licence.md) | MIT licence | Proposed |
+| [0007](0007-mit-licence.md) | MIT licence | Accepted |
 | [0008](0008-proxy-and-telemetry.md) | Proxy design, provenance fields and the telemetry schema | Accepted |
 | [0009](0009-demo-agent.md) | Demo agent: a hand-built LangGraph loop with in-memory fake tools | Accepted |
 | [0010](0010-normaliser-and-signature-engine.md) | Normaliser views and a YAML signature engine with ReDoS checks and fail-closed timeouts | Accepted |
