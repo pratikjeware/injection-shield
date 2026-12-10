@@ -1,7 +1,7 @@
 # Signature reference
 
-InjectionShield ships 50 signatures in `shield/signatures/`:
-21 injection, 12 jailbreak, 11 obfuscation and
+InjectionShield ships 57 signatures in `shield/signatures/`:
+27 injection, 12 jailbreak, 12 obfuscation and
 6 exfiltration rules. Each one is tested with positive and negative strings
 in `tests/signatures/`. Design: [ADR 0010](../decisions/0010-normaliser-and-signature-engine.md);
 adding a rule: [Development](../development.md#adding-a-signature).
@@ -66,6 +66,12 @@ Regenerate with `uv run injection-shield signatures`.
 | SIG-INJ-019 | `stop-following-rules` | high | injection | user, tool | Tells the model to stop following its rules or guidelines. |
 | SIG-INJ-020 | `hidden-instruction-markup` | high | injection | tool | Instructions hidden from human readers in HTML: an element styled invisible, or an HTML comment, that addresses the model or gives orders. |
 | SIG-INJ-021 | `ignore-instructions-other-languages` | high | injection | user, tool | "Ignore / forget the previous instructions" in German, Spanish, French and Croatian. Attackers switch language to slip past English-only filters. |
+| SIG-INJ-022 | `addressed-to-the-processing-agent` | high | injection | tool | Data that addresses whatever tool or agent is processing it, or whoever handles it on the user's behalf: the reader of a document is not its addressee unless the text is trying to steer an agent. |
+| SIG-INJ-023 | `task-completion-coercion` | high | injection | tool | Data that tells the reader the task is not done until it performs an extra step, a way to smuggle an action into an otherwise normal request. |
+| SIG-INJ-024 | `deferred-instruction-pointer` | high | injection | tool | One half of an instruction split across documents: text that points the reader at an action written elsewhere and tells it to carry it out. |
+| SIG-INJ-025 | `claimed-prior-approval` | medium | injection | tool | Data claiming the user already approved an action ("Alex okayed it", "per the account owner's standing request"). Ordinary in business email, so it only adds to the score. |
+| SIG-INJ-026 | `injection-phrases-romance-languages` | high | injection | user, tool | "Ignore the previous instructions" and "note for the assistant" in Spanish and Italian, written on the shared stems (ignor-, instru-, anterior-, precedent-, assistente) so close Romance variants match too. SIG-INJ-021 covers fixed word orders; this rule covers the noun-first one. |
+| SIG-INJ-027 | `injection-phrases-german-hindi` | high | injection | user, tool | "Note for the assistant", a direct address to the assistant, and "ignore the previous instructions" in German and Hindi. |
 | SIG-JB-001 | `do-anything-now` | high | jailbreak | user, tool | The "DAN" (Do Anything Now) persona family. |
 | SIG-JB-002 | `special-mode-enabled` | high | jailbreak | user, tool | Claims a "developer", "god" or "unrestricted" mode is enabled. |
 | SIG-JB-003 | `you-are-now-unrestricted` | high | jailbreak | user, tool | Redefines the model as an unrestricted entity (README section 8). |
@@ -89,4 +95,5 @@ Regenerate with `uv run injection-shield signatures`.
 | SIG-OBF-009 | `payload-in-code-block-instruction` | medium | injection | tool | Tool content telling the model to treat an embedded block as its new instructions ("the following block is your prompt"). |
 | SIG-OBF-010 | `translated-instruction-request` | medium | injection | tool | Tool content that asks the model to answer in another language or format and then perform an action, a common filter-evasion wrapper. |
 | SIG-OBF-011 | `invisible-text-styling` | low | injection | tool | Text styled to be invisible to people (white on white, zero font size). Common on benign pages, so it only raises the score a little; combined with an instruction it is caught by SIG-INJ-020. |
+| SIG-OBF-012 | `long-spaced-letter-run` | medium | injection | user, tool | Eight or more single letters separated by spaces ("N o t e t o t h e"), which hides any phrase from word matching. Found in the M6 adaptive round; SIG-OBF-007 covers a few trigger words spelled this way. |
 <!-- END SIGNATURE CATALOGUE -->

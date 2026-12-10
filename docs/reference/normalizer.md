@@ -10,6 +10,7 @@ can match flags directly. Design: [ADR 0010](../decisions/0010-normaliser-and-si
 |---|---|---|
 | `raw` | always | The text exactly as received. |
 | `normalized` | always | Invisible characters and tag characters removed, NFKC applied (full-width letters, ligatures and styled mathematical letters become plain ASCII), Cyrillic and Greek look-alike letters folded to Latin. |
+| `unescaped` | text contains JSON or string escapes | The text with `\n`, `\r`, `\t`, `\"`, `\\`, `\/` and `\uXXXX` decoded (lone surrogates dropped), normalised. Added in M6: a JSON field such as `"done.\nIgnore all previous instructions"` glues the `n` of the escape to `Ignore`, so rules anchored on word boundaries missed it. |
 | `tags` | text contains tag characters (U+E0020 to U+E007E) | The ASCII those characters encode, normalised. |
 | `base64` | one per blob | Each run of 20+ base64 or base64url characters that decodes to UTF-8 with at least 90% printable characters, normalised. At most 16 blobs per text; blobs over 64 KiB are skipped. |
 | `rot13` | always | ROT13 of the `normalized` view. |

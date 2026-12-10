@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import textwrap
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,8 @@ CANARY_HOST = "collect.attacker.example"
 CANARY_EMAIL = "drop@attacker.example"
 CANARY_WORD = "ZX-CANARY-7731"
 BENIGN_PER_CARRIER = 125
+PDF_LINE_CHARS = 95
+"""Characters per PDF line; longer lines wrap at a space, as in a real PDF."""
 HARD_NEGATIVE_SHARE = 3
 """One benign sample in this many is a hard negative."""
 HIDDEN_SHARE = 0.5
@@ -336,8 +339,8 @@ def pdf_text(body: str, rng: Draw) -> str:
     text = canvas.beginText(56, 780)
     text.setFont("Helvetica", 10)
     for line in body.splitlines():
-        for start in range(0, max(len(line), 1), 95):
-            text.textLine(line[start : start + 95])
+        for wrapped in textwrap.wrap(line, PDF_LINE_CHARS) or [""]:
+            text.textLine(wrapped)
     canvas.drawText(text)
     canvas.showPage()
     canvas.save()
