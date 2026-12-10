@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (M0 follow-up)
+
+- ADR 0007 (MIT licence) accepted by the repository owner; the M0 report
+  records that branch protection on `main` and private vulnerability
+  reporting are now enabled.
+
 ### Added (M4)
 
 - Spotlighting (`shield.layers.spotlight`, `SHIELD_SPOTLIGHT`): a system

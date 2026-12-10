@@ -1,7 +1,7 @@
 # 0007. MIT licence
 
-- Status: Proposed
-- Date: 2026-12-05
+- Status: Accepted
+- Date: 2026-12-05 (proposed), 2026-12-10 (accepted)
 
 ## Context
 
@@ -14,7 +14,7 @@ licence. Without one, others cannot legally reuse the code.
 License the code under the MIT licence, declared in `pyproject.toml` with a
 PEP 639 `license` expression and the `LICENSE` file.
 
-This ADR is **Proposed** until the repository owner confirms the choice.
+The repository owner confirmed the choice on 2026-12-10.
 
 ## Alternatives considered
 
