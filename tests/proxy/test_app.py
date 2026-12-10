@@ -1,4 +1,4 @@
-"""Contract tests for the proxy's OpenAI-compatible endpoints (non-streaming)."""
+"""Contract tests for the proxy's OpenAI-compatible endpoints (streaming has its own file)."""
 
 from __future__ import annotations
 
@@ -169,11 +169,6 @@ class TestRefusals:
         assert response.status_code == 400
         assert set(response.json()["error"]) == {"message", "type", "param", "code"}
         assert response.json()["error"]["type"] == "invalid_request_error"
-
-    def test_streaming_is_refused_explicitly(self, client: TestClient) -> None:
-        response = client.post("/v1/chat/completions", json=_chat(stream=True))
-        assert response.status_code == 400
-        assert _error_code(response) == "streaming_not_supported"
 
     def test_provenance_upgrade_is_refused_and_not_forwarded(
         self, client: TestClient, upstream: FakeUpstream, sink: MemorySink

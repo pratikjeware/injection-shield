@@ -29,7 +29,6 @@ def test_unknown_openai_parameters_are_kept() -> None:
         (_body(model=""), "invalid_request"),
         (_body(messages=[]), "invalid_request"),
         (_body(model=7), "invalid_request"),
-        (_body(stream=True), "streaming_not_supported"),
     ],
 )
 def test_invalid_requests_are_rejected(raw: bytes, code: str) -> None:
@@ -53,5 +52,6 @@ def test_message_limit_is_enforced() -> None:
     assert info.value.code == "too_many_messages"
 
 
-def test_stream_false_is_accepted() -> None:
-    assert parse_chat_request(_body(stream=False), max_messages=8).stream is False
+@pytest.mark.parametrize("stream", [False, True])
+def test_stream_is_accepted(stream: bool) -> None:
+    assert parse_chat_request(_body(stream=stream), max_messages=8).stream is stream

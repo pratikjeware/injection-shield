@@ -69,6 +69,7 @@ nav:
       - Signatures: reference/signatures.md
       - Policies: reference/policies.md
       - Spotlighting: reference/spotlighting.md
+      - Tool registry: reference/tool-registry.md
   - Decisions:
       - decisions/index.md
       - "0001 Record architecture decisions": decisions/0001-record-architecture-decisions.md
@@ -86,9 +87,12 @@ nav:
       - "0013 Training the classifier locally": decisions/0013-training-on-the-mac.md
       - "0014 Classifier layer": decisions/0014-classifier-layer.md
       - "0015 Spotlighting and sanitize": decisions/0015-spotlighting-and-sanitize.md
+      - "0016 Tool-call policy": decisions/0016-tool-call-policy.md
+      - "0017 Output guard and streaming": decisions/0017-output-guard-and-streaming.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md
       - M2 Heuristic layer and normaliser: milestones/M2.md
       - M3 ML classifier: milestones/M3.md
       - M4 Spotlighting and sanitize: milestones/M4.md
+      - M5 Tool-call policy and output guard: milestones/M5.md

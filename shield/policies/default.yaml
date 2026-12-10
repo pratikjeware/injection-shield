@@ -20,3 +20,22 @@ thresholds:
 on_direct_injection: block
 on_indirect_injection: sanitize
 on_output_exfiltration: block
+# Tool calls (M5, ADR 0016). A tainted destination (an address, URL or account
+# that came from untrusted content) is the signature of an exfiltration and is
+# blocked. Copied untrusted text, personal data and unlisted destinations have
+# legitimate uses, so the call is paused until the user confirms it.
+tool_calls:
+  tainted_destination: block
+  tainted_content: require_confirmation
+  secret: block
+  personal_data: require_confirmation
+  unlisted_destination: require_confirmation
+  invalid_arguments: block
+# Model output (M5, ADR 0017). Images and data-carrying links to unlisted
+# domains are removed and sensitive data is redacted, keeping the rest of the
+# answer; an answer that repeats the system prompt is withheld.
+output:
+  unlisted_image: sanitize
+  unlisted_link: sanitize
+  sensitive_data: sanitize
+  prompt_leak: block

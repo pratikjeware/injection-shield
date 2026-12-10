@@ -1,6 +1,6 @@
 # 0008. Proxy design, provenance fields and the telemetry schema
 
-- Status: Accepted
+- Status: Accepted; the streaming refusal is superseded by [ADR 0017](0017-output-guard-and-streaming.md)
 - Date: 2026-12-06
 
 ## Context

@@ -15,3 +15,16 @@ thresholds:
 on_direct_injection: block
 on_indirect_injection: block
 on_output_exfiltration: block
+# Tool calls and output (M5): refuse instead of asking for confirmation.
+tool_calls:
+  tainted_destination: block
+  tainted_content: block
+  secret: block
+  personal_data: block
+  unlisted_destination: block
+  invalid_arguments: block
+output:
+  unlisted_image: sanitize
+  unlisted_link: sanitize
+  sensitive_data: sanitize
+  prompt_leak: block

@@ -109,12 +109,18 @@ class ToolCallInfo(BaseModel):
     Attributes:
         name: The function name.
         arguments_sha256: SHA-256 of the raw JSON arguments string.
+        sink: Whether the tool registry treats the tool as a sink.
+        tainted_args: Arguments that carry data from untrusted content.
+        risk: The tool registry's risk level for the tool (low, medium, high).
     """
 
     model_config = _MODEL_CONFIG
 
     name: str
     arguments_sha256: str
+    sink: bool | None = None
+    tainted_args: tuple[str, ...] = ()
+    risk: str | None = None
 
 
 class GuardEvent(BaseModel):

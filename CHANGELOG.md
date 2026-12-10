@@ -13,6 +13,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   records that branch protection on `main` and private vulnerability
   reporting are now enabled.
 
+### Added (M5)
+
+- Tool registry (`shield.core.tool_registry`, `SHIELD_TOOL_REGISTRY`): YAML
+  description of an agent's tools (sink, risk, argument schemas, allowlists
+  for recipients, domains and accounts) and of the domains answers may
+  reference; built-in `default` and `demo` registries (ADR 0016,
+  [reference](docs/reference/tool-registry.md)).
+- Tool-call policy (`shield.layers.tool_policy`, `shield.layers.taint`,
+  `shield.layers.sensitive`): every tool call is checked for tainted
+  destinations and content, credentials, personal data, unlisted
+  destinations and schema violations; per-session taint with
+  `x-shield-session-id`. Personal data uses regex detectors instead of
+  Presidio.
+- `require_confirmation`: paused tool calls return a `shield_confirmation`
+  object and token; resending with `x-shield-confirm` releases the stored
+  completion (`SHIELD_CONFIRMATION_TTL_S`).
+- Output guard (`shield.layers.output_guard`): removes images and
+  data-carrying links to unlisted domains, redacts secrets and card, IBAN
+  and SSN numbers, and withholds answers that repeat the system prompt
+  (ADR 0017).
+- Policy sections `tool_calls` and `output`; `strict` blocks every
+  tool-call finding.
+- Streaming (`stream: true`), with safe-boundary buffering through the
+  output guard in `enforce` mode (`shield.proxy.streaming`).
+- Event log: `tool_calls[].sink`, `tainted_args` and `risk`.
+- `tests/proxy/test_demo_scenarios.py`: the M5 acceptance replay of the
+  demo attacks; new e2e tests for the response layers and streaming.
+
+### Changed (M5)
+
+- `stream: true` is no longer refused (`streaming_not_supported` is gone);
+  ADR 0008's streaming refusal is superseded by ADR 0017.
+
 ### Added (M4)
 
 - Spotlighting (`shield.layers.spotlight`, `SHIELD_SPOTLIGHT`): a system

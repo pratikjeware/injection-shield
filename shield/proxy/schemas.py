@@ -43,8 +43,7 @@ def parse_chat_request(raw: bytes, max_messages: int) -> ChatCompletionRequest:
 
     Raises:
         InvalidRequestError: If the body is not JSON, misses required fields,
-            has too many messages, or asks for streaming (not supported until
-            the streaming output guard lands in M5).
+            or has too many messages.
 
     Example:
         >>> parse_chat_request(b'{"model": "m", "messages": [{"role": "user"}]}', 8).model
@@ -65,10 +64,4 @@ def parse_chat_request(raw: bytes, max_messages: int) -> ChatCompletionRequest:
     if len(request.messages) > max_messages:
         msg = f"too many messages: {len(request.messages)} > limit of {max_messages}"
         raise InvalidRequestError(400, msg, code="too_many_messages", param="messages")
-    if request.stream:
-        msg = (
-            "streaming is not supported yet; send stream=false "
-            "(streaming arrives with the output guard in milestone M5)"
-        )
-        raise InvalidRequestError(400, msg, code="streaming_not_supported", param="stream")
     return request

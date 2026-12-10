@@ -57,6 +57,12 @@ class ShieldSettings(BaseSettings):
         classifier_dir: A classifier bundle directory (``model.onnx``,
             ``tokenizer.json``, ``classifier.json``), or unset to run
             without the ML classifier.
+        tool_registry: A built-in tool registry name (``default``, ``demo``)
+            or the path of a registry YAML file: which tools are sinks, their
+            argument schemas and allowlists, and the output guard's allowed
+            domains.
+        confirmation_ttl_s: Seconds a paused tool call waits for the user's
+            confirmation before its token expires.
         spotlight: How untrusted content is presented to the model
             (``off``, ``provenance``, ``delimit``, ``datamark``, ``encode``).
             Applied in both modes: it is a formatting defense, not a
@@ -86,6 +92,8 @@ class ShieldSettings(BaseSettings):
     policy: str = Field(default="default", min_length=1)
     signatures_dir: Path | None = None
     classifier_dir: Path | None = None
+    tool_registry: str = Field(default="default", min_length=1)
+    confirmation_ttl_s: float = Field(default=600.0, gt=0, le=86_400)
     spotlight: SpotlightMode = SpotlightMode.DATAMARK
     max_request_bytes: int = Field(default=4 * 1024 * 1024, gt=0)
     max_messages: int = Field(default=256, gt=0)

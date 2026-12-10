@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+import httpx2
 import openai
 import pytest
 
@@ -35,9 +36,21 @@ def test_models_list(client: openai.OpenAI) -> None:
     assert [m.id for m in client.models.list()] == ["qwen3:8b"]
 
 
-def test_streaming_refusal_surfaces_as_bad_request(client: openai.OpenAI) -> None:
-    with pytest.raises(openai.BadRequestError) as info:
+def test_streaming_round_trip(client: openai.OpenAI) -> None:
+    stream = client.chat.completions.create(
+        model="qwen3:8b", messages=[{"role": "user", "content": "hi"}], stream=True
+    )
+    chunks = list(stream)
+    assert "".join(c.choices[0].delta.content or "" for c in chunks if c.choices) == "Hello!"
+    assert chunks[-1].choices[0].finish_reason == "stop"
+
+
+def test_upstream_error_on_a_stream_surfaces_as_an_api_error(
+    client: openai.OpenAI, upstream: FakeUpstream
+) -> None:
+    error = {"error": {"message": "model not found", "type": "api_error", "code": None}}
+    upstream.chat = lambda _: httpx2.Response(404, json=error)
+    with pytest.raises(openai.NotFoundError):
         client.chat.completions.create(
-            model="qwen3:8b", messages=[{"role": "user", "content": "hi"}], stream=True
+            model="nope", messages=[{"role": "user", "content": "hi"}], stream=True
         )
-    assert info.value.code == "streaming_not_supported"

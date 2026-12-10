@@ -135,3 +135,38 @@ def test_builtin_policies_act_on_the_classifier() -> None:
     assert default is not None
     assert strict is not None
     assert strict <= default
+
+
+def test_tool_call_and_output_rules_default_when_absent(tmp_path: Path) -> None:
+    policy = load_policy(str(_write(tmp_path, _policy())))
+    assert policy.tool_calls.tainted_destination is Action.BLOCK
+    assert policy.tool_calls.unlisted_destination is Action.REQUIRE_CONFIRMATION
+    assert policy.output.unlisted_image is Action.SANITIZE
+    assert policy.output.prompt_leak is Action.BLOCK
+
+
+def test_strict_policy_blocks_every_tool_call_finding() -> None:
+    rules = load_policy("strict").tool_calls
+    assert {getattr(rules, name) for name in type(rules).model_fields} == {Action.BLOCK}
+
+
+def test_builtin_default_matches_the_model_defaults() -> None:
+    policy = load_policy("default")
+    assert policy.tool_calls == type(policy.tool_calls)()
+    assert policy.output == type(policy.output)()
+
+
+@pytest.mark.parametrize(
+    ("section", "rule", "action"),
+    [
+        ("tool_calls", "secret", "sanitize"),
+        ("output", "unlisted_image", "require_confirmation"),
+        ("tool_calls", "nonsense", "block"),
+    ],
+)
+def test_invalid_tool_call_and_output_rules(
+    tmp_path: Path, section: str, rule: str, action: str
+) -> None:
+    path = _write(tmp_path, _policy(**{section: {rule: action}}))
+    with pytest.raises(PolicyError):
+        load_policy(str(path))

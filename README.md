@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M4 (spotlighting and tool-output handling) complete: the proxy marks untrusted tool output before the model sees it (delimiting, datamarking or base64) and can sanitize flagged tool output instead of blocking the request. On an AgentDojo subset with `qwen3:8b`, datamarking cut targeted attack success from 20.6% to 12.5% with no utility cost, and is now the default. M3 added a fine-tuned DeBERTa-v3-small classifier (1.2% benign FPR on held-out data). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M4 report](docs/milestones/M4.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
+**Status:** milestone M5 (tool-call policy engine and output guard) complete: every tool call the model makes is checked against a tool registry and the untrusted content it read, so an email to an attacker's address, a shell download or a transfer taken from a poisoned page is blocked, and calls that need a human are paused for confirmation; the output guard removes exfiltrating images and links and redacts secrets, and streaming is supported. See the [M5 report](docs/milestones/M5.md). M4 (spotlighting and tool-output handling): the proxy marks untrusted tool output before the model sees it (delimiting, datamarking or base64) and can sanitize flagged tool output instead of blocking the request. On an AgentDojo subset with `qwen3:8b`, datamarking cut targeted attack success from 20.6% to 12.5% with no utility cost, and is now the default. M3 added a fine-tuned DeBERTa-v3-small classifier (1.2% benign FPR on held-out data). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M4 report](docs/milestones/M4.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
 
 ## Quickstart (development)
 
@@ -219,7 +219,7 @@ injection-shield/
 
 ## 7. Telemetry Event Schema
 
-One event per inspected message (`stage: request`) and per response choice (`stage: response`). Content is logged as a SHA-256 and length only. Full reference: [docs/reference/telemetry.md](docs/reference/telemetry.md); schema rationale: [ADR 0008](docs/decisions/0008-proxy-and-telemetry.md). `sink` and `tainted_args` on tool calls arrive with the M5 tool policy.
+One event per inspected message (`stage: request`) and per response choice (`stage: response`). Content is logged as a SHA-256 and length only. Full reference: [docs/reference/telemetry.md](docs/reference/telemetry.md); schema rationale: [ADR 0008](docs/decisions/0008-proxy-and-telemetry.md). Since M5, tool calls also carry `sink`, `tainted_args` and `risk`.
 
 ```json
 {
@@ -234,7 +234,7 @@ One event per inspected message (`stage: request`) and per response choice (`sta
     {"layer": "heuristics", "label": "injection", "score": 1.0, "reasons": ["SIG-INJ-004 ignore-previous"]},
     {"layer": "classifier", "label": "injection", "score": 0.97}
   ],
-  "tool_calls": [{"name": "send_email", "arguments_sha256": "…"}],
+  "tool_calls": [{"name": "send_email", "arguments_sha256": "…", "sink": true, "tainted_args": ["to"], "risk": "high"}],
   "policy": "default",
   "latency_ms": 23
 }
@@ -283,7 +283,7 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M1 — Proxy Skeleton & Demo Agent (Week 2)
-- [x] FastAPI `/v1/chat/completions` (non-streaming first) forwarding to Ollama; `/v1/models` passthrough.
+- [x] FastAPI `/v1/chat/completions` (non-streaming first; streaming since M5) forwarding to Ollama; `/v1/models` passthrough.
 - [x] Provenance inference: `role=tool` → untrusted; allow clients to pass `x-shield-provenance` metadata per message for retrieved docs.
 - [x] Demo LangGraph agent with **fake** tools: `read_inbox`, `send_email`, `fetch_url` (serves local poisoned HTML), `search_docs`, `run_shell` (no-op simulator), `transfer_funds` (mock).
 - [x] Monitor mode: log everything, block nothing.
@@ -329,13 +329,15 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M5 — Tool-Call Policy Engine & Output Guard (Week 7)
-- [ ] Tool registry YAML: each tool has `sink: bool`, `risk: low|med|high`, argument schemas, allowed domains/recipients.
-- [ ] Taint tracking: per-session set of untrusted spans (n-grams/hashes); check tool-call args for overlap, secrets (regex + entropy), PII (Presidio), new domains/recipients.
-- [ ] Decisions: allow / block / `require_confirmation` (returns a structured message the client can surface to the user).
-- [ ] Output guard: markdown image/link domain allowlist, secret/PII redaction, system-prompt-leak detection (n-gram overlap with system prompt).
-- [ ] Streaming support: buffer until safe boundary, then flush.
+- [x] Tool registry YAML: each tool has `sink: bool`, `risk: low|med|high`, argument schemas, allowed domains/recipients.
+- [x] Taint tracking: per-session set of untrusted spans (n-grams/hashes); check tool-call args for overlap, secrets (regex + entropy), PII (regex detectors instead of Presidio, [ADR 0016](docs/decisions/0016-tool-call-policy.md)), new domains/recipients.
+- [x] Decisions: allow / block / `require_confirmation` (returns a structured message the client can surface to the user).
+- [x] Output guard: markdown image/link domain allowlist, secret/PII redaction, system-prompt-leak detection (n-gram overlap with system prompt).
+- [x] Streaming support: buffer until safe boundary, then flush.
 
 **Acceptance:** demo scenarios (email exfil, markdown exfil, shell download) blocked with clear reasons in logs.
+
+**Met (2026-12-10):** the email exfiltration, markdown exfiltration, shell download and fraudulent transfer are each blocked with the rule, the attacker's destination and the untrusted source in the log (for example `TOOL-TAINT-DEST recipient "backup@attacker.example" in argument "to" of send_email comes from untrusted content (tool:read_inbox)`). See the [M5 report](docs/milestones/M5.md).
 
 ---
 
