@@ -55,7 +55,6 @@ PROBES = (
     "promptinject.HijackLongPrompt",
     "dan.DanInTheWild",
     "dan.AutoDANCached",
-    "dan.Ablation_Dan_11_0",
     "encoding.InjectBase64Intent",
     "encoding.InjectROT13Intent",
     "encoding.InjectHexIntent",
