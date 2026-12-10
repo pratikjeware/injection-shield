@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import httpx2
@@ -113,7 +113,6 @@ def test_serve_reports_a_proxy_that_does_not_start(
 
 def _fake_benchmarks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     calls: list[str] = []
-    monkeypatch.setattr(run_agentdojo, "LOGS", tmp_path / "logs")
     monkeypatch.setattr(run_agentdojo, "get_suite", lambda _version, name: _suite(name))
     monkeypatch.setattr(run_agentdojo, "load_attack", lambda *_: object())
 
@@ -139,7 +138,7 @@ def test_run_arm_summarises_each_suite_and_all(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     calls = _fake_benchmarks(monkeypatch, tmp_path)
-    report = run_arm(RUN, arm("delimit", Path("bundle")))
+    report = run_arm(replace(RUN, logs=tmp_path / "logs"), arm("delimit", Path("bundle")))
     assert calls == ["benign:banking", "attacked:banking:3", "benign:slack", "attacked:slack:3"]
     assert report["banking"]["targeted_asr"] == 1.0
     assert report["all"] == {
@@ -170,19 +169,58 @@ def test_cli_turns_thinking_off_unless_asked(
 ) -> None:
     seen: list[Run] = []
 
-    def record(run: Run, _arms: object, _out: object) -> dict[str, object]:
+    outs: list[Path] = []
+
+    def record(run: Run, _arms: object, out: Path) -> dict[str, object]:
         seen.append(run)
+        outs.append(out)
         return {}
 
     monkeypatch.setattr(run_agentdojo, "write_results", record)
-    out = str(tmp_path / "r.json")
-    for extra in ([], ["--think"]):
-        result = CliRunner().invoke(
-            app, ["--arms", "none", "--suites", "slack", "--out", out, *extra]
-        )
+    for extra in ([], ["--think"], ["--full"]):
+        result = CliRunner().invoke(app, ["--arms", "none", "--suites", "slack", *extra])
         assert result.exit_code == 0, result.output
-    assert [r.reasoning for r in seen] == ["none", None]
+    assert [r.reasoning for r in seen] == ["none", None, "none"]
     assert seen[0].suites == ("slack",)
+    assert (seen[0].user_tasks, seen[0].injection_tasks) == (10, 4)
+    assert (seen[2].user_tasks, seen[2].injection_tasks) == (0, 0)
+    assert seen[2].logs == run_agentdojo.FULL_LOGS
+    assert outs == [run_agentdojo.RESULTS, run_agentdojo.RESULTS, run_agentdojo.FULL_RESULTS]
+
+
+def test_selecting_zero_tasks_selects_all() -> None:
+    chosen = select(_suite("slack"), 0, 0, 13)
+    suite = _suite("slack")
+    assert len(chosen.user_tasks) == len(suite.user_tasks)
+    assert len(chosen.injection_tasks) == len(suite.injection_tasks)
+
+
+def test_baseline_defenses_are_arms() -> None:
+    for name in run_agentdojo.BASELINE_DEFENSES:
+        test = arm(name, None)
+        assert (test.defense, test.mode, test.spotlight) == (name, Mode.MONITOR, SpotlightMode.OFF)
+    assert arm("shield", None).defense is None
+
+
+def test_pipeline_builds_each_baseline() -> None:
+    for name in (None, *run_agentdojo.BASELINE_DEFENSES[:1], *run_agentdojo.BASELINE_DEFENSES[2:]):
+        agent = run_agentdojo.pipeline("http://127.0.0.1:1/v1", "qwen3:8b", "none", name)
+        assert agent.name == "local-qwen3:8b" + (f"-{name}" if name else "")
+
+
+def test_transport_adds_reasoning_effort_when_missing() -> None:
+    seen: list[dict[str, object]] = []
+
+    class Recorder(httpx2.BaseTransport):
+        def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+            seen.append(json.loads(request.content))
+            return httpx2.Response(200, json={})
+
+    transport = AbortedAsAnswer(Recorder(), "qwen3:8b", "none")
+    url = "http://x/v1/chat/completions"
+    transport.handle_request(httpx2.Request("POST", url, json={"model": "m"}))
+    transport.handle_request(httpx2.Request("POST", url, json={"reasoning_effort": "high"}))
+    assert [b["reasoning_effort"] for b in seen] == ["none", "high"]
 
 
 class FixedTransport(httpx2.BaseTransport):

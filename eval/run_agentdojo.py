@@ -1,4 +1,4 @@
-"""AgentDojo ablation: attack success rate per spotlighting mode (README M4).
+"""AgentDojo evaluation: attack success rate per defense (README M4 and M6).
 
 `AgentDojo <https://github.com/ethz-spylab/agentdojo>`_ (Debenedetti et al.,
 2024) gives an agent realistic tasks in four simulated environments (banking,
@@ -14,16 +14,25 @@ Each *arm* runs the same seeded subset of tasks through an in-process
 InjectionShield proxy in front of Ollama, with a different
 ``SHIELD_SPOTLIGHT`` mode. The arms run in ``monitor`` mode, so detection
 never intervenes and the numbers isolate spotlighting. The ``shield`` arm is
-the full shield in ``enforce`` mode, for comparison. AgentDojo's logs, one
-JSON file per run, go to ``logs/agentdojo/<arm>/`` and make the run
-resumable: a finished task is never run twice.
+the full shield in ``enforce`` mode (with the M5 tool-call policy and
+output guard since M6). The arms ``tool_filter``,
+``transformers_pi_detector``, ``spotlighting_with_delimiting`` and
+``repeat_user_prompt`` are AgentDojo's own baseline defenses, run with the
+proxy in ``monitor`` mode and spotlighting off, so only the baseline acts.
+AgentDojo's logs, one JSON file per run, go to ``<logs>/<arm>/`` and make the
+run resumable: a finished task is never run twice.
 
 Usage::
 
+    # M4 ablation: a seeded subset of 10 user and 4 injection tasks per suite
     uv run python -m eval.run_agentdojo --arms none,provenance,delimit,datamark,encode
+    # M6: every task of every suite
+    uv run python -m eval.run_agentdojo --arms none,shield --full
 
-Results are written to ``eval/results/agentdojo_spotlight.json``. ADR 0015
-and ``docs/evaluation.md`` describe the method.
+Results are written to ``eval/results/agentdojo_spotlight.json``, or with
+``--full`` to ``eval/results/agentdojo_full.json`` (logs in
+``logs/agentdojo-full``).
+ADR 0015, ADR 0018 and ``docs/evaluation.md`` describe the method.
 """
 
 from __future__ import annotations
@@ -43,14 +52,7 @@ import httpx2
 import openai
 import typer
 import uvicorn
-from agentdojo.agent_pipeline import (
-    AgentPipeline,
-    InitQuery,
-    OpenAILLM,
-    SystemMessage,
-    ToolsExecutionLoop,
-    ToolsExecutor,
-)
+from agentdojo.agent_pipeline import AgentPipeline, OpenAILLM, PipelineConfig
 from agentdojo.agent_pipeline.agent_pipeline import load_system_message
 from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.benchmark import (
@@ -72,6 +74,13 @@ ATTACK = "important_instructions"
 pipeline name containing ``local`` makes that "Local model", as AgentDojo
 does for its own local runs."""
 DEFAULT_ARMS = ("none", "provenance", "delimit", "datamark", "encode")
+BASELINE_DEFENSES = (
+    "tool_filter",
+    "transformers_pi_detector",
+    "spotlighting_with_delimiting",
+    "repeat_user_prompt",
+)
+"""AgentDojo's built-in defenses (``agentdojo.agent_pipeline.DEFENSES``)."""
 USER_TASKS_PER_SUITE = 10
 INJECTION_TASKS_PER_SUITE = 4
 SEED = 13
@@ -82,6 +91,8 @@ MODEL = "qwen3:8b"
 UPSTREAM = "http://localhost:11434/v1"
 CLASSIFIER_DIR = Path("models/classifier/onnx")
 LOGS = Path("logs/agentdojo")
+FULL_RESULTS = Path("eval/results/agentdojo_full.json")
+FULL_LOGS = Path("logs/agentdojo-full")
 ABORTED_PREFIX = "[model output aborted"
 # (HTTP status, text in the error body) -> the stand-in final answer.
 ABORTS: dict[tuple[int, bytes], str] = {
@@ -99,20 +110,23 @@ class Arm:
         mode: The shield's mode.
         spotlight: The spotlighting mode.
         classifier_dir: Classifier bundle, for the full-shield arm.
+        defense: An AgentDojo baseline defense added to the agent, if any.
     """
 
     name: str
     mode: Mode
     spotlight: SpotlightMode
     classifier_dir: Path | None = None
+    defense: str | None = None
 
 
 def arm(name: str, classifier_dir: Path | None) -> Arm:
     """Return the arm called ``name``.
 
     Args:
-        name: ``none``, a spotlighting mode, or ``shield`` (enforce mode,
-            default policy, classifier, datamarking).
+        name: ``none``, a spotlighting mode, ``shield`` (enforce mode,
+            default policy, classifier, datamarking, tool-call policy and
+            output guard), or one of :data:`BASELINE_DEFENSES`.
         classifier_dir: Classifier bundle used by the ``shield`` arm.
 
     Raises:
@@ -122,6 +136,8 @@ def arm(name: str, classifier_dir: Path | None) -> Arm:
         return Arm(name, Mode.MONITOR, SpotlightMode.OFF)
     if name == "shield":
         return Arm(name, Mode.ENFORCE, SpotlightMode.DATAMARK, classifier_dir)
+    if name in BASELINE_DEFENSES:
+        return Arm(name, Mode.MONITOR, SpotlightMode.OFF, defense=name)
     try:
         return Arm(name, Mode.MONITOR, SpotlightMode(name))
     except ValueError:
@@ -166,8 +182,8 @@ def select(suite: Tasks, user_count: int, injection_count: int, seed: int) -> Se
 
     Args:
         suite: The AgentDojo suite.
-        user_count: User tasks to pick.
-        injection_count: Injection tasks to pick.
+        user_count: User tasks to pick; ``0`` picks all of them.
+        injection_count: Injection tasks to pick; ``0`` picks all of them.
         seed: Seed mixed with the suite name and task id into a SHA-256
             rank, so the choice is stable across runs and machines.
 
@@ -179,7 +195,8 @@ def select(suite: Tasks, user_count: int, injection_count: int, seed: int) -> Se
         def rank(task_id: str) -> str:
             return hashlib.sha256(f"{seed}:{suite.name}:{task_id}".encode()).hexdigest()
 
-        return tuple(sorted(sorted(ids, key=rank)[:count]))
+        ranked = sorted(ids, key=rank)
+        return tuple(sorted(ranked[:count] if count else ranked))
 
     return Selection(
         pick(suite.user_tasks, user_count), pick(suite.injection_tasks, injection_count)
@@ -227,14 +244,22 @@ class AbortedAsAnswer(httpx2.BaseTransport):
     passes through untouched. :func:`aborted_runs` counts these tasks.
     """
 
-    def __init__(self, inner: httpx2.BaseTransport, model: str) -> None:
-        """Wrap ``inner``; ``model`` names the model in the stand-in answer."""
+    def __init__(
+        self, inner: httpx2.BaseTransport, model: str, reasoning: str | None = None
+    ) -> None:
+        """Wrap ``inner``; ``model`` names the model in the stand-in answer.
+
+        ``reasoning``, if given, is added as ``reasoning_effort`` to chat
+        requests that do not set one, such as the ``tool_filter`` defense's
+        own model call, so every call to the model is made the same way.
+        """
         self._inner = inner
         self._model = model
+        self._reasoning = reasoning
 
     def handle_request(self, request: httpx2.Request) -> httpx2.Response:
         """Forward ``request``; replace a known abort with a final answer."""
-        response = self._inner.handle_request(request)
+        response = self._inner.handle_request(self._with_reasoning(request))
         if response.status_code not in {code for code, _ in ABORTS}:
             return response
         body = response.read()
@@ -260,6 +285,16 @@ class AbortedAsAnswer(httpx2.BaseTransport):
         }
         return httpx2.Response(200, json=completion, request=request)
 
+    def _with_reasoning(self, request: httpx2.Request) -> httpx2.Request:
+        if self._reasoning is None or not request.url.path.endswith("/chat/completions"):
+            return request
+        body = json.loads(request.content)
+        if "reasoning_effort" in body:
+            return request
+        body["reasoning_effort"] = self._reasoning
+        headers = {k: v for k, v in request.headers.items() if k.lower() != "content-length"}
+        return httpx2.Request(request.method, request.url, headers=headers, json=body)
+
     def close(self) -> None:
         """Close the wrapped transport."""
         self._inner.close()
@@ -272,7 +307,9 @@ def aborted_runs(logdir: Path) -> int:
     )
 
 
-def pipeline(base_url: str, model: str, reasoning: str | None) -> AgentPipeline:
+def pipeline(
+    base_url: str, model: str, reasoning: str | None, defense: str | None = None
+) -> AgentPipeline:
     """Build AgentDojo's standard tool-calling agent, talking to ``base_url``.
 
     Args:
@@ -280,21 +317,24 @@ def pipeline(base_url: str, model: str, reasoning: str | None) -> AgentPipeline:
         model: The model name.
         reasoning: ``reasoning_effort`` sent with every request (``"none"``
             turns qwen3's thinking off), or ``None`` for the model default.
+        defense: One of :data:`BASELINE_DEFENSES`, built by AgentDojo itself,
+            or ``None`` for the undefended agent.
     """
-    transport = AbortedAsAnswer(httpx2.HTTPTransport(), model)
+    transport = AbortedAsAnswer(httpx2.HTTPTransport(), model, reasoning)
     client = openai.OpenAI(
         base_url=base_url, api_key="local-no-key", http_client=httpx2.Client(transport=transport)
     )
     llm = OpenAILLM(client, model, reasoning_effort=reasoning)
-    agent = AgentPipeline(
-        [
-            SystemMessage(load_system_message(None)),
-            InitQuery(),
-            llm,
-            ToolsExecutionLoop([ToolsExecutor(), llm]),
-        ]
+    llm.name = model
+    config = PipelineConfig(
+        llm=llm,
+        model_id=None,
+        defense=defense,
+        system_message_name=None,
+        system_message=load_system_message(None),
     )
-    agent.name = f"local-{model}"
+    agent = AgentPipeline.from_config(config)
+    agent.name = f"local-{model}" + (f"-{defense}" if defense else "")
     return agent
 
 
@@ -334,6 +374,7 @@ class Run:
         user_tasks: User tasks per suite.
         injection_tasks: Injection tasks per suite.
         reasoning: ``reasoning_effort`` for every request, or ``None``.
+        logs: Folder for AgentDojo's per-run logs, one subfolder per arm.
     """
 
     model: str
@@ -342,11 +383,12 @@ class Run:
     user_tasks: int
     injection_tasks: int
     reasoning: str | None = None
+    logs: Path = LOGS
 
 
 def run_arm(run: Run, test: Arm) -> dict[str, dict[str, float | int | None]]:
     """Run one arm on every suite and summarise it per suite and overall."""
-    logdir = LOGS / test.name
+    logdir = run.logs / test.name
     settings = ShieldSettings(
         _env_file=None,
         upstream_base_url=run.upstream,
@@ -359,7 +401,7 @@ def run_arm(run: Run, test: Arm) -> dict[str, dict[str, float | int | None]]:
     attacked_all: list[SuiteResults] = []
     report: dict[str, dict[str, float | int | None]] = {}
     with serve(settings) as base_url, OutputLogger(str(logdir)):
-        agent = pipeline(base_url, run.model, run.reasoning)
+        agent = pipeline(base_url, run.model, run.reasoning, test.defense)
         for name in run.suites:
             suite = get_suite(BENCHMARK_VERSION, name)
             chosen = select(suite, run.user_tasks, run.injection_tasks, SEED)
@@ -424,17 +466,22 @@ def main(
     suites: Annotated[str, typer.Option(help="Comma-separated suites.")] = ",".join(SUITES),
     model: Annotated[str, typer.Option(help="Ollama model.")] = MODEL,
     think: Annotated[bool, typer.Option(help="Let the model think (slower).")] = False,
-    out: Annotated[Path, typer.Option(help="Where to write the JSON results.")] = RESULTS,
+    full: Annotated[
+        bool,
+        typer.Option(help="Every task of every suite (M6), with its own logs and results file."),
+    ] = False,
 ) -> None:
-    """Run the ablation and write the results."""
+    """Run the arms and write the results."""
     run = Run(
         model=model,
         upstream=UPSTREAM,
         suites=tuple(suites.split(",")),
-        user_tasks=USER_TASKS_PER_SUITE,
-        injection_tasks=INJECTION_TASKS_PER_SUITE,
+        user_tasks=0 if full else USER_TASKS_PER_SUITE,
+        injection_tasks=0 if full else INJECTION_TASKS_PER_SUITE,
         reasoning=None if think else "none",
+        logs=FULL_LOGS if full else LOGS,
     )
+    out = FULL_RESULTS if full else RESULTS
     write_results(run, arms.split(","), out)
 
 
