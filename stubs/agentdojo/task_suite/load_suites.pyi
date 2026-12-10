@@ -1,0 +1,3 @@
+from agentdojo.task_suite.task_suite import TaskSuite
+
+def get_suite(benchmark_version: str, suite_name: str) -> TaskSuite: ...

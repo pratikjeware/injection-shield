@@ -1,0 +1,6 @@
+class TaskSuite:
+    name: str
+    @property
+    def user_tasks(self) -> dict[str, object]: ...
+    @property
+    def injection_tasks(self) -> dict[str, object]: ...

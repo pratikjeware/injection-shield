@@ -44,10 +44,19 @@ In `enforce` mode:
   ordinary chat completion (HTTP 200) whose assistant message explains the
   block and quotes the request id, with `finish_reason: "content_filter"`.
   Agents keep running and can tell the user what happened.
+* **Flagged untrusted content is sanitized** under the `default` policy: the
+  tool result or document is replaced by a short notice
+  ([text](reference/spotlighting.md#sanitized-content)) and the request still
+  reaches the model, so the agent continues and can tell the user.
 * **A blocked answer is withheld.** The offending choice's message, including
   any tool calls, is replaced the same way; other choices pass through.
-* Every response carries `x-shield-action: allow` or `block` (in `monitor`
-  mode always `allow`).
+* Every response carries `x-shield-action: allow`, `sanitize` or `block` (in
+  `monitor` mode always `allow`).
+
+Independently of the mode, `SHIELD_SPOTLIGHT` marks untrusted content so
+the model treats it as data ([spotlighting](reference/spotlighting.md)). The
+default, `datamark`, replaces the spaces in tool output with `ˆ`; set
+`SHIELD_SPOTLIGHT=off` to forward it unchanged.
 
 ```json
 {"id": "shield-req-c52c…", "object": "chat.completion", "model": "qwen3:8b",

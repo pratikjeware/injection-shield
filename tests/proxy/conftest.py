@@ -9,13 +9,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from shield.config import ShieldSettings
+from shield.layers.spotlight import SpotlightMode
 from shield.proxy import create_app
 from tests.support import FakeUpstream, MemorySink
 
 
 @pytest.fixture
 def settings(tmp_path: Path) -> ShieldSettings:
-    return ShieldSettings(_env_file=None, event_log_path=tmp_path / "events.ndjson")
+    # Spotlighting off: these tests check forwarding, which must otherwise
+    # leave the body unchanged. Spotlighting has its own tests.
+    return ShieldSettings(
+        _env_file=None, event_log_path=tmp_path / "events.ndjson", spotlight=SpotlightMode.OFF
+    )
 
 
 @pytest.fixture

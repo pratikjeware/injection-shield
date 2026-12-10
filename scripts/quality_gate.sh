@@ -36,6 +36,11 @@ run_gate() {
       req="$(mktemp)"
       trap 'rm -f "$req"' RETURN
       uv export --frozen --all-groups --no-emit-project --format requirements-txt -q -o "$req"
+      # On Linux the lock takes torch from PyTorch's CPU index as
+      # `torch==X+cpu`, which PyPI does not list, so pip-audit --strict
+      # cannot look it up. The +cpu wheel is the same torch release, so
+      # audit it under its public version.
+      sed -E 's/^(torch==[^ +]+)\+cpu/\1/' "$req" >"$req.pypi" && mv "$req.pypi" "$req"
       uv run --frozen pip-audit --strict --disable-pip --require-hashes -r "$req"
       ;;
     bandit) uv run --frozen bandit -c pyproject.toml -r shield eval training -ll ;;

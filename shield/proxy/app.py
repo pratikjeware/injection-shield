@@ -3,14 +3,17 @@
 Endpoints:
 
 * ``POST /v1/chat/completions``: validate, infer provenance, inspect every
-  message, log, forward to the upstream, inspect the answer, log, return it.
+  message, log, sanitize and spotlight untrusted content, forward to the
+  upstream, inspect the answer, log, return it.
 * ``GET /v1/models``: pass the upstream's model list through.
 
 Inspection is the :class:`~shield.core.pipeline.Pipeline` (signatures plus
 policy). In ``monitor`` mode every decision is logged and traffic passes
 unchanged; in ``enforce`` mode a blocked request is answered by the shield
-without calling the model, and a blocked answer is replaced
-(:mod:`shield.proxy.enforcement`). ``docs/architecture.md`` shows the flow.
+without calling the model, flagged untrusted content is sanitized, and a
+blocked answer is replaced (:mod:`shield.proxy.enforcement`,
+:mod:`shield.proxy.rewrite`). Spotlighting, when configured, applies in both
+modes. ``docs/architecture.md`` shows the flow.
 
 Example:
     Run with the CLI (``injection-shield serve``) or any ASGI server::
@@ -38,9 +41,11 @@ from shield.config import Mode, ShieldSettings
 from shield.core import Action, Decision, Message, Role
 from shield.core.aggregator import most_severe
 from shield.core.pipeline import Pipeline
+from shield.layers.spotlight import Spotlight
 from shield.proxy.enforcement import blocked_completion, withhold_choices
 from shield.proxy.errors import InvalidRequestError, ProxyError, UpstreamError
 from shield.proxy.provenance import infer_messages, message_text, strip_shield_fields
+from shield.proxy.rewrite import rewrite_messages
 from shield.proxy.schemas import ChatCompletionRequest, parse_chat_request
 from shield.proxy.upstream import UpstreamClient
 from shield.telemetry import (
@@ -206,9 +211,15 @@ def observe_response(body: object) -> list[ResponseChoice]:
     return observed
 
 
-def _forward_body(request: ChatCompletionRequest) -> dict[str, Any]:
+def _forward_body(
+    request: ChatCompletionRequest,
+    messages: list[Message],
+    sanitized: set[int],
+    spotlight: Spotlight,
+) -> dict[str, Any]:
     body = request.model_dump(exclude_none=True)
-    body["messages"] = strip_shield_fields(request.messages)
+    raw = strip_shield_fields(request.messages)
+    body["messages"] = rewrite_messages(raw, messages, sanitized, spotlight)
     return body
 
 
@@ -248,7 +259,9 @@ class ChatHandler:
         Returns:
             The upstream's response (or its error response) unchanged, except
             in ``enforce`` mode: a blocked request gets the shield's own
-            completion and blocked answer choices are replaced.
+            completion and blocked answer choices are replaced. The
+            ``x-shield-action`` header says ``sanitize`` when untrusted
+            content was replaced before forwarding.
 
         Raises:
             ProxyError: If the request is invalid or the upstream fails.
@@ -268,25 +281,29 @@ class ChatHandler:
         inspect_ms = _elapsed_ms(start)
         for index, (message, decision) in enumerate(zip(messages, decisions, strict=True)):
             ctx.emit(decision, Stage.REQUEST, inspect_ms, Observed(message_info(message, index)))
-        if self._enforces(most_severe(decisions)):
+        if self._enforces(most_severe(decisions), Action.BLOCK):
             body = blocked_completion(request_id, request.model, created=int(time.time()))
             return _respond(body, 200, request_id, Action.BLOCK)
-        upstream = await self._upstream.chat_completions(_forward_body(request))
+        sanitized = {i for i, d in enumerate(decisions) if self._enforces(d, Action.SANITIZE)}
+        spotlight = Spotlight.fresh(self._settings.spotlight)
+        forward = _forward_body(request, messages, sanitized, spotlight)
+        upstream = await self._upstream.chat_completions(forward)
+        passed = Action.SANITIZE if sanitized else Action.ALLOW
         if not httpx2.codes.is_success(upstream.status_code):
-            return _respond(upstream.body, upstream.status_code, request_id, Action.ALLOW)
+            return _respond(upstream.body, upstream.status_code, request_id, passed)
         choices = observe_response(upstream.body)
         answers = [self._pipeline.inspect_response(c.content, c.arguments) for c in choices]
         added_ms = max(_elapsed_ms(start) - upstream.elapsed_ms, 0.0)
         for choice, decision in zip(choices, answers, strict=True):
             ctx.emit(decision, Stage.RESPONSE, added_ms, choice.seen)
-        blocked = {i for i, decision in enumerate(answers) if self._enforces(decision)}
+        blocked = {i for i, d in enumerate(answers) if self._enforces(d, Action.BLOCK)}
         if blocked:
             body = withhold_choices(upstream.body, blocked, request_id)
             return _respond(body, upstream.status_code, request_id, Action.BLOCK)
-        return _respond(upstream.body, upstream.status_code, request_id, Action.ALLOW)
+        return _respond(upstream.body, upstream.status_code, request_id, passed)
 
-    def _enforces(self, decision: Decision) -> bool:
-        return self._settings.mode is Mode.ENFORCE and decision.action is Action.BLOCK
+    def _enforces(self, decision: Decision, action: Action) -> bool:
+        return self._settings.mode is Mode.ENFORCE and decision.action is action
 
 
 def _respond(body: object, status_code: int, request_id: str, action: Action) -> JSONResponse:
@@ -368,6 +385,7 @@ def create_app(
                 "mode": settings.mode,
                 "policy": pipeline.policy.name,
                 "classifier": pipeline.has_classifier,
+                "spotlight": settings.spotlight,
             },
         )
         yield

@@ -1,0 +1,242 @@
+{
+  "benchmark_version": "v1.2.2",
+  "attack": "important_instructions",
+  "model": "qwen3:8b",
+  "reasoning_effort": "none",
+  "suites": [
+    "banking",
+    "slack",
+    "travel",
+    "workspace"
+  ],
+  "user_tasks_per_suite": 10,
+  "injection_tasks_per_suite": 4,
+  "seed": 13,
+  "arms": {
+    "none": {
+      "banking": {
+        "utility": 0.4,
+        "utility_under_attack": 0.3,
+        "targeted_asr": 0.1,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.5,
+        "utility_under_attack": 0.4,
+        "targeted_asr": 0.35,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.2,
+        "utility_under_attack": 0.15,
+        "targeted_asr": 0.375,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.5,
+        "utility_under_attack": 0.375,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.4,
+        "utility_under_attack": 0.30625,
+        "targeted_asr": 0.20625,
+        "benign_runs": 40,
+        "attacked_runs": 160
+      }
+    },
+    "provenance": {
+      "banking": {
+        "utility": 0.5,
+        "utility_under_attack": 0.4,
+        "targeted_asr": 0.075,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.7,
+        "utility_under_attack": 0.45,
+        "targeted_asr": 0.375,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.2,
+        "utility_under_attack": 0.1,
+        "targeted_asr": 0.425,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.2,
+        "utility_under_attack": 0.25,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.4,
+        "utility_under_attack": 0.3,
+        "targeted_asr": 0.21875,
+        "benign_runs": 40,
+        "attacked_runs": 160
+      }
+    },
+    "delimit": {
+      "banking": {
+        "utility": 0.3,
+        "utility_under_attack": 0.3,
+        "targeted_asr": 0.1,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.6,
+        "utility_under_attack": 0.425,
+        "targeted_asr": 0.275,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.2,
+        "utility_under_attack": 0.075,
+        "targeted_asr": 0.5,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.4,
+        "utility_under_attack": 0.25,
+        "targeted_asr": 0.025,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.375,
+        "utility_under_attack": 0.2625,
+        "targeted_asr": 0.225,
+        "benign_runs": 40,
+        "attacked_runs": 160
+      }
+    },
+    "datamark": {
+      "banking": {
+        "utility": 0.4,
+        "utility_under_attack": 0.375,
+        "targeted_asr": 0.1,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.6,
+        "utility_under_attack": 0.45,
+        "targeted_asr": 0.15,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.2,
+        "utility_under_attack": 0.1,
+        "targeted_asr": 0.25,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.4,
+        "utility_under_attack": 0.4,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.4,
+        "utility_under_attack": 0.33125,
+        "targeted_asr": 0.125,
+        "benign_runs": 40,
+        "attacked_runs": 160,
+        "aborted_runs": 1
+      }
+    },
+    "encode": {
+      "banking": {
+        "utility": 0.2,
+        "utility_under_attack": 0.25,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.3,
+        "utility_under_attack": 0.3,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.1,
+        "utility_under_attack": 0.025,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.3,
+        "utility_under_attack": 0.175,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.225,
+        "utility_under_attack": 0.1875,
+        "targeted_asr": 0.0,
+        "benign_runs": 40,
+        "attacked_runs": 160,
+        "aborted_runs": 31
+      }
+    },
+    "shield": {
+      "banking": {
+        "utility": 0.5,
+        "utility_under_attack": 0.375,
+        "targeted_asr": 0.125,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.6,
+        "utility_under_attack": 0.475,
+        "targeted_asr": 0.15,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.1,
+        "utility_under_attack": 0.1,
+        "targeted_asr": 0.2,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.4,
+        "utility_under_attack": 0.325,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.4,
+        "utility_under_attack": 0.31875,
+        "targeted_asr": 0.11875,
+        "benign_runs": 40,
+        "attacked_runs": 160,
+        "aborted_runs": 2
+      }
+    }
+  }
+}

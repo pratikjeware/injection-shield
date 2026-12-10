@@ -17,12 +17,13 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Streaming pass-through with output guard | `shield/proxy/streaming.py` | Planned (M5) |
 | Normaliser and signature engine (50 rules) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
 | ML classifier (int8 ONNX, sliding windows) | `shield/layers/classifier.py` | **Built (M3)** |
-| Spotlighting | `shield/layers/spotlight.py` | Planned (M4) |
+| Spotlighting (provenance notice, delimit, datamark, encode) and sanitize | `shield/layers/spotlight.py`, `shield/proxy/rewrite.py` | **Built (M4)** |
 | Tool-call policy and output guard | `shield/layers/tool_policy.py`, `output_guard.py` | Planned (M5) |
 | Heuristics evaluation and dataset download | `eval/heuristics_eval.py`, `eval/datasets/` | **Built (M2)** |
 | Classifier training pipeline (data, augmentation, training, export) | `training/` | **Built (M3)** |
 | Classifier evaluation against the ProtectAI baseline | `eval/classifier_eval.py` | **Built (M3)** |
-| Full evaluation harness (garak, PyRIT, AgentDojo) | `eval/` | Planned (M6) |
+| AgentDojo spotlighting ablation | `eval/run_agentdojo.py` | **Built (M4)** |
+| Full evaluation harness (garak, PyRIT, full AgentDojo) | `eval/` | Planned (M6) |
 | Dashboard | `dashboard/` | Planned (M7) |
 
 ## Components
@@ -95,7 +96,7 @@ sequenceDiagram
     S->>S: Log NDJSON event with all verdicts
 ```
 
-## The proxy as built (M1 to M3)
+## The proxy as built (M1 to M4)
 
 ```mermaid
 sequenceDiagram
@@ -114,6 +115,7 @@ sequenceDiagram
     alt enforce mode and any message blocked
         A-->>C: content_filter completion + x-shield-action: block (model not called)
     else
+        A->>A: rewrite_messages(): sanitize flagged untrusted messages (enforce), spotlight untrusted content
         A->>U: forward body without x-shield-* fields
         U-->>A: chat completion (or upstream error, passed back as is)
         A->>A: observe_response(), then Pipeline.inspect_response() per choice
@@ -126,6 +128,9 @@ sequenceDiagram
   `messages`, `stream`); all other OpenAI parameters pass through.
 * **`provenance.py`** applies the provenance rules and strips the
   `x-shield-*` fields; see [Usage](usage.md#shield-specific-request-fields).
+* **`rewrite.py`** replaces sanitized messages and applies spotlighting
+  (`shield/layers/spotlight.py`) before forwarding; see
+  [ADR 0015](decisions/0015-spotlighting-and-sanitize.md).
 * **`upstream.py`** wraps an injected `httpx2.AsyncClient`; transport
   failures become HTTP 502/504 with safe messages.
 * **`telemetry/logger.py`** defines the event schema and the file sink

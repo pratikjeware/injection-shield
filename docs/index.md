@@ -6,13 +6,13 @@ jailbreaks and agent data exfiltration, and is **evaluated against public
 benchmarks** so its attack success rate (ASR) and utility trade-offs are
 published, not claimed.
 
-!!! warning "Project status: milestone M3 (ML classifier)"
-    The OpenAI-compatible proxy runs in front of Ollama with two defense
-    layers: a normaliser with 50 YAML signatures, and a fine-tuned
-    DeBERTa-v3-small classifier, in **monitor** mode (log only) or
-    **enforce** mode (block). On held-out data the classifier flags 1.2% of
-    benign texts and catches 70% of attacks and 86% of indirect injections.
-    See the [M3 report](milestones/M3.md), the [model card](model-card.md),
+!!! warning "Project status: milestone M4 (spotlighting and sanitize)"
+    The OpenAI-compatible proxy runs in front of Ollama with a normaliser and
+    50 YAML signatures, a fine-tuned DeBERTa-v3-small classifier, and
+    spotlighting of untrusted tool output, in **monitor** mode (log only) or
+    **enforce** mode (block, or sanitize flagged tool output). On AgentDojo,
+    datamarking cut attack success from 20.6% to 12.5% at no utility cost.
+    See the [M4 report](milestones/M4.md), the [model card](model-card.md),
     [Evaluation](evaluation.md) and the
     [roadmap in the README](https://github.com/pratikjeware/injection-shield#9-milestone-based-implementation-plan).
 

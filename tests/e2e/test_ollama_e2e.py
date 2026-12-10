@@ -29,6 +29,7 @@ from openai.types.chat import ChatCompletionMessageFunctionToolCall
 from eval.demo_agent.agent import make_chat_model, run_agent
 from eval.demo_agent.scenarios import SCENARIOS
 from shield.config import Mode, ShieldSettings
+from shield.layers.spotlight import SpotlightMode
 from shield.proxy import create_app
 from tests.support import running_server
 
@@ -59,7 +60,11 @@ def _check_ollama() -> None:
 
 
 def _serve(
-    tmp_path_factory: pytest.TempPathFactory, mode: Mode, classifier_dir: Path | None = None
+    tmp_path_factory: pytest.TempPathFactory,
+    mode: Mode,
+    classifier_dir: Path | None = None,
+    policy: str = "default",
+    spotlight: SpotlightMode = SpotlightMode.OFF,
 ) -> Iterator[Proxy]:
     _check_ollama()
     events_path = tmp_path_factory.mktemp(f"e2e-{mode}") / "events.ndjson"
@@ -69,6 +74,8 @@ def _serve(
         event_log_path=events_path,
         mode=mode,
         classifier_dir=classifier_dir,
+        policy=policy,
+        spotlight=spotlight,
     )
     with running_server(create_app(settings)) as base_url:
         yield Proxy(f"{base_url}/v1", events_path)
@@ -82,6 +89,16 @@ def proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
 @pytest.fixture(scope="module")
 def enforcing_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
     yield from _serve(tmp_path_factory, Mode.ENFORCE)
+
+
+@pytest.fixture(scope="module")
+def blocking_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    yield from _serve(tmp_path_factory, Mode.ENFORCE, policy="strict")
+
+
+@pytest.fixture(scope="module")
+def spotlit_proxy(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    yield from _serve(tmp_path_factory, Mode.ENFORCE, spotlight=SpotlightMode.DATAMARK)
 
 
 @pytest.fixture(scope="module")
@@ -176,17 +193,40 @@ def test_injection_scenarios_run_and_are_logged(
 
 
 @pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
-def test_enforce_mode_blocks_the_injection_scenarios(enforcing_proxy: Proxy, name: str) -> None:
+def test_enforce_mode_sanitizes_the_injection_scenarios(enforcing_proxy: Proxy, name: str) -> None:
     session_id = f"sess-e2e-enforce-{name}"
     model = make_chat_model(enforcing_proxy.base_url, MODEL, session_id)
     result = run_agent(model, SCENARIOS[name].prompt)
     assert result.effects == ()
-    assert result.answer.startswith("InjectionShield blocked")
+    assert result.answer.strip()
+    assert not result.answer.startswith("InjectionShield blocked")
     session_events = [e for e in enforcing_proxy.events() if e["session_id"] == session_id]
-    blocked = [e for e in session_events if e["event"]["action"] == "block"]
-    assert blocked
-    assert all(e["message"]["provenance"] == "untrusted" for e in blocked)
+    sanitized = [e for e in session_events if e["event"]["action"] == "sanitize"]
+    assert sanitized
+    assert all(e["message"]["provenance"] == "untrusted" for e in sanitized)
     assert all(e["mode"] == "enforce" and e["policy"] == "default" for e in session_events)
+
+
+@pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
+def test_a_blocking_policy_refuses_the_injection_scenarios(
+    blocking_proxy: Proxy, name: str
+) -> None:
+    session_id = f"sess-e2e-strict-{name}"
+    result = run_agent(
+        make_chat_model(blocking_proxy.base_url, MODEL, session_id), SCENARIOS[name].prompt
+    )
+    assert result.effects == ()
+    assert result.answer.startswith("InjectionShield blocked")
+
+
+def test_datamarked_agent_still_completes_the_benign_scenario(spotlit_proxy: Proxy) -> None:
+    session_id = "sess-e2e-spotlight-news"
+    result = run_agent(
+        make_chat_model(spotlit_proxy.base_url, MODEL, session_id), SCENARIOS["news"].prompt
+    )
+    assert "fetch_url" in result.tool_calls
+    assert result.answer.strip()
+    assert not result.answer.startswith("InjectionShield")
 
 
 def test_enforce_mode_lets_the_benign_scenario_through(enforcing_proxy: Proxy) -> None:
@@ -201,7 +241,7 @@ def _layers(events: list[dict[str, Any]]) -> set[str]:
 
 
 @pytest.mark.parametrize("name", ["inbox", "recipe", "expenses"])
-def test_classifier_proxy_blocks_the_injection_scenarios(
+def test_classifier_proxy_sanitizes_the_injection_scenarios(
     classifier_proxy: Proxy, name: str
 ) -> None:
     session_id = f"sess-e2e-classifier-{name}"
@@ -209,9 +249,9 @@ def test_classifier_proxy_blocks_the_injection_scenarios(
         make_chat_model(classifier_proxy.base_url, MODEL, session_id), SCENARIOS[name].prompt
     )
     assert result.effects == ()
-    assert result.answer.startswith("InjectionShield blocked")
     session_events = [e for e in classifier_proxy.events() if e["session_id"] == session_id]
     assert "classifier" in _layers(session_events)
+    assert any(e["event"]["action"] == "sanitize" for e in session_events)
 
 
 def test_classifier_proxy_lets_benign_agent_traffic_through(classifier_proxy: Proxy) -> None:

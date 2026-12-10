@@ -11,6 +11,8 @@ Rules (README M1, ``docs/architecture.md``):
   upgraded: a tool message marked ``trusted`` is rejected.
 * ``x-shield-source`` optionally names where a message came from; it is
   recorded in telemetry.
+* ``role=developer`` (OpenAI's newer name for ``system``) is treated as, and
+  forwarded as, ``system``.
 
 Both ``x-shield-*`` fields are removed before the request is forwarded, so
 the upstream only ever sees standard OpenAI fields.
@@ -92,12 +94,20 @@ def _tool_names_by_call_id(raw_messages: Sequence[Mapping[str, Any]]) -> dict[st
     return names
 
 
+DEVELOPER_ROLE = "developer"
+"""OpenAI's newer name for the system role. It is treated as ``system`` and
+forwarded as ``system``, because several OpenAI-compatible servers (Ollama
+among them) silently ignore a ``developer`` message."""
+
+
 def _parse_role(raw: Mapping[str, Any], index: int) -> Role:
     value = raw.get("role")
+    if value == DEVELOPER_ROLE:
+        return Role.SYSTEM
     try:
         return Role(str(value))
     except ValueError:
-        allowed = ", ".join(r.value for r in Role)
+        allowed = ", ".join([*(r.value for r in Role), DEVELOPER_ROLE])
         msg = f"messages[{index}].role {value!r} is not supported; expected one of: {allowed}"
         raise InvalidRequestError(
             400, msg, code="unsupported_role", param=f"messages[{index}].role"
@@ -182,6 +192,8 @@ def infer_messages(raw_messages: Sequence[Mapping[str, Any]]) -> list[Message]:
 def strip_shield_fields(raw_messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Return copies of the messages without the ``x-shield-*`` fields.
 
+    A ``developer`` message is renamed ``system`` (see :data:`DEVELOPER_ROLE`).
+
     Args:
         raw_messages: The client's messages.
 
@@ -192,4 +204,11 @@ def strip_shield_fields(raw_messages: Sequence[Mapping[str, Any]]) -> list[dict[
         >>> strip_shield_fields([{"role": "user", "content": "hi", "x-shield-source": "kb"}])
         [{'role': 'user', 'content': 'hi'}]
     """
-    return [{k: v for k, v in raw.items() if k not in _SHIELD_FIELDS} for raw in raw_messages]
+    return [_forwardable(raw) for raw in raw_messages]
+
+
+def _forwardable(raw: Mapping[str, Any]) -> dict[str, Any]:
+    message = {k: v for k, v in raw.items() if k not in _SHIELD_FIELDS}
+    if message.get("role") == DEVELOPER_ROLE:
+        message["role"] = Role.SYSTEM.value
+    return message

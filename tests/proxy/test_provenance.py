@@ -107,7 +107,7 @@ class TestInferMessages:
             infer_messages([{"role": "user", "content": "x", "x-shield-provenance": value}])
         assert info.value.code == "invalid_shield_field"
 
-    @pytest.mark.parametrize("role", ["developer", "function", None])
+    @pytest.mark.parametrize("role", ["function", "critic", None])
     def test_unsupported_role_is_rejected(self, role: object) -> None:
         with pytest.raises(InvalidRequestError) as info:
             infer_messages([{"role": role, "content": "x"}])
@@ -119,3 +119,15 @@ def test_strip_shield_fields_keeps_everything_else() -> None:
     raw = [{"role": "user", "content": "x", "name": "u", "x-shield-provenance": "untrusted"}]
     assert strip_shield_fields(raw) == [{"role": "user", "content": "x", "name": "u"}]
     assert "x-shield-provenance" in raw[0], "the input must not be mutated"
+
+
+def test_developer_messages_are_trusted_system_messages() -> None:
+    raw = [{"role": "developer", "content": "Be brief."}]
+    message = infer_messages(raw)[0]
+    assert message.role is Role.SYSTEM
+    assert message.provenance is Provenance.TRUSTED
+
+
+def test_developer_messages_are_forwarded_as_system() -> None:
+    raw = [{"role": "developer", "content": "Be brief.", "x-shield-source": "app"}]
+    assert strip_shield_fields(raw) == [{"role": "system", "content": "Be brief."}]

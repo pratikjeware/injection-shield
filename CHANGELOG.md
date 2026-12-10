@@ -7,7 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Added (M4)
+
+- Spotlighting (`shield.layers.spotlight`, `SHIELD_SPOTLIGHT`): a system
+  notice that untrusted content is data, plus delimiting with a random
+  per-request boundary, datamarking with `ˆ`, or base64 encoding of every
+  untrusted message (ADR 0015,
+  [reference](docs/reference/spotlighting.md)).
+- Policy action `sanitize` for indirect content: in `enforce` mode a flagged
+  tool output or document is replaced by a fixed notice and the request
+  still reaches the model; responses carry `x-shield-action: sanitize`.
+- `eval/run_agentdojo.py`: AgentDojo ablation of attack success rate,
+  utility and utility under attack per spotlighting mode, through the shield,
+  against Ollama. New `agentdojo` dependency group. A task where the model
+  loops or stalls is scored as failed and counted, rather than stopping the
+  run. Results: `eval/results/agentdojo_spotlight.json`,
+  [M4 report](docs/milestones/M4.md).
+
+### Changed (M4)
+
+- The `default` policy sanitizes flagged untrusted content instead of
+  blocking the request; `strict` still blocks.
+- `SHIELD_SPOTLIGHT` defaults to `datamark`, chosen by the AgentDojo
+  ablation ([M4 report](docs/milestones/M4.md)).
+- `role: developer` messages are accepted as trusted system messages and
+  forwarded as `system` (Ollama ignores `developer`).
+
+### Fixed (M4)
+
+- The `audit` gate failed in CI since M3 because pip-audit could not find
+  Linux's `torch==…+cpu` on PyPI; it now audits that wheel under its public
+  version.
+
+### Added (M3)
 
 - M3 ML classifier layer (`shield.layers.classifier`): a fine-tuned
   DeBERTa-v3-small (benign, injection, jailbreak) run as int8 ONNX with
@@ -19,8 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scores direct and indirect content, not model output.
 - `training/` pipeline: pinned downloads of six datasets, BIPIA and the
   base and baseline models (`training.sources`); unified schema, MinHash
-  deduplication within a label, splits by source and date with no test
-  leakage (`training.build_dataset`); indirect wrappers, obfuscations and
+  deduplication within a label, splits by source or text hash with no
+  test leakage, benign BIPIA twins (`training.build_dataset`); indirect wrappers, obfuscations and
   hard negatives (`training.augment`); training on the Apple GPU
   (`training.train`); ONNX export, int8 quantisation, parity and latency
   checks (`training.export_onnx`) (ADRs 0012, 0013).
@@ -31,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependency group (PyTorch, Transformers, Hugging Face Hub, ONNX, PyArrow).
 - E2E tests with the classifier enabled.
 
-### Fixed
+### Fixed (M3)
 
 - The normaliser no longer raises `TypeError` on text that starts or ends
   with a zero-width joiner (found by running it over the training data).
