@@ -173,7 +173,14 @@ testpaths = ["tests", "shield", "eval", "training"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules", "-m", "not e2e"]
 markers = ["e2e: needs a local Ollama serving qwen3:8b (deselected by default)"]
 xfail_strict = true
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # `confusables` (pulled in by PyRIT's Unicode-confusable converter) has a
+    # regex string with invalid escapes, which Python 3.12 reports as a
+    # SyntaxWarning when it first compiles the module. Our own code is
+    # checked for the same mistake by ruff (W605).
+    "ignore:invalid escape sequence:SyntaxWarning",
+]
 
 [tool.coverage.run]
 source = ["shield", "eval", "training"]
