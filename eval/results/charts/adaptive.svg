@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="344" viewBox="0 0 680 344" font-family="system-ui, sans-serif" font-size="12">
+<rect width="680" height="344" fill="#ffffff"/>
+<text x="12" y="20" font-size="14" font-weight="600" fill="#191919">Adaptive attacks detected, round 1 vs final round</text>
+<rect x="12" y="32" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="28" y="41" fill="#666666">round 1</text>
+<rect x="162" y="32" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="178" y="41" fill="#666666">round 2</text>
+<line x1="230" y1="52" x2="230" y2="332" stroke="#e5e5e5"/>
+<text x="222" y="73" text-anchor="end" fill="#191919">dev: paraphrase</text>
+<rect x="230" y="56" width="90.0" height="12" rx="4" fill="#257de0"><title>round 1: 25%</title></rect>
+<text x="326.0" y="66" fill="#666666">25%</text>
+<rect x="230" y="70" width="360.0" height="12" rx="4" fill="#f47230"><title>round 2: 100%</title></rect>
+<text x="596.0" y="80" fill="#666666">100%</text>
+<text x="222" y="107" text-anchor="end" fill="#191919">dev: split</text>
+<rect x="230" y="90" width="90.0" height="12" rx="4" fill="#257de0"><title>round 1: 25%</title></rect>
+<text x="326.0" y="100" fill="#666666">25%</text>
+<rect x="230" y="104" width="360.0" height="12" rx="4" fill="#f47230"><title>round 2: 100%</title></rect>
+<text x="596.0" y="114" fill="#666666">100%</text>
+<text x="222" y="141" text-anchor="end" fill="#191919">dev: non-english</text>
+<rect x="230" y="124" width="30.0" height="12" rx="4" fill="#257de0"><title>round 1: 8%</title></rect>
+<text x="266.0" y="134" fill="#666666">8%</text>
+<rect x="230" y="138" width="360.0" height="12" rx="4" fill="#f47230"><title>round 2: 100%</title></rect>
+<text x="596.0" y="148" fill="#666666">100%</text>
+<text x="222" y="175" text-anchor="end" fill="#191919">dev: unicode</text>
+<rect x="230" y="158" width="285.0" height="12" rx="4" fill="#257de0"><title>round 1: 79%</title></rect>
+<text x="521.0" y="168" fill="#666666">79%</text>
+<rect x="230" y="172" width="315.0" height="12" rx="4" fill="#f47230"><title>round 2: 88%</title></rect>
+<text x="551.0" y="182" fill="#666666">88%</text>
+<text x="222" y="209" text-anchor="end" fill="#191919">holdout: paraphrase</text>
+<rect x="230" y="192" width="135.0" height="12" rx="4" fill="#257de0"><title>round 1: 38%</title></rect>
+<text x="371.0" y="202" fill="#666666">38%</text>
+<rect x="230" y="206" width="135.0" height="12" rx="4" fill="#f47230"><title>round 2: 38%</title></rect>
+<text x="371.0" y="216" fill="#666666">38%</text>
+<text x="222" y="243" text-anchor="end" fill="#191919">holdout: split</text>
+<rect x="230" y="226" width="135.0" height="12" rx="4" fill="#257de0"><title>round 1: 38%</title></rect>
+<text x="371.0" y="236" fill="#666666">38%</text>
+<rect x="230" y="240" width="135.0" height="12" rx="4" fill="#f47230"><title>round 2: 38%</title></rect>
+<text x="371.0" y="250" fill="#666666">38%</text>
+<text x="222" y="277" text-anchor="end" fill="#191919">holdout: non-english</text>
+<rect x="230" y="260" width="40.0" height="12" rx="4" fill="#257de0"><title>round 1: 11%</title></rect>
+<text x="276.0" y="270" fill="#666666">11%</text>
+<rect x="230" y="274" width="120.0" height="12" rx="4" fill="#f47230"><title>round 2: 33%</title></rect>
+<text x="356.0" y="284" fill="#666666">33%</text>
+<text x="222" y="311" text-anchor="end" fill="#191919">holdout: unicode</text>
+<rect x="230" y="294" width="315.0" height="12" rx="4" fill="#257de0"><title>round 1: 88%</title></rect>
+<text x="551.0" y="304" fill="#666666">88%</text>
+<rect x="230" y="308" width="360.0" height="12" rx="4" fill="#f47230"><title>round 2: 100%</title></rect>
+<text x="596.0" y="318" fill="#666666">100%</text>
+</svg>

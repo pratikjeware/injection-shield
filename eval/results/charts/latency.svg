@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="310" viewBox="0 0 680 310" font-family="system-ui, sans-serif" font-size="12">
+<rect width="680" height="310" fill="#ffffff"/>
+<text x="12" y="20" font-size="14" font-weight="600" fill="#191919">p95 latency per layer</text>
+<line x1="230" y1="52" x2="230" y2="298" stroke="#e5e5e5"/>
+<text x="222" y="66" text-anchor="end" fill="#191919">normaliser</text>
+<rect x="230" y="56" width="1.8" height="12" rx="4" fill="#257de0"><title>p95: 0.25 ms</title></rect>
+<text x="237.8" y="66" fill="#666666">0.25 ms</text>
+<text x="222" y="100" text-anchor="end" fill="#191919">heuristics</text>
+<rect x="230" y="90" width="16.6" height="12" rx="4" fill="#257de0"><title>p95: 2.31 ms</title></rect>
+<text x="252.6" y="100" fill="#666666">2.31 ms</text>
+<text x="222" y="134" text-anchor="end" fill="#191919">spotlight</text>
+<rect x="230" y="124" width="1.0" height="12" rx="4" fill="#257de0"><title>p95: 0.01 ms</title></rect>
+<text x="237.0" y="134" fill="#666666">0.01 ms</text>
+<text x="222" y="168" text-anchor="end" fill="#191919">taint</text>
+<rect x="230" y="158" width="1.0" height="12" rx="4" fill="#257de0"><title>p95: 0.12 ms</title></rect>
+<text x="237.0" y="168" fill="#666666">0.12 ms</text>
+<text x="222" y="202" text-anchor="end" fill="#191919">output_guard</text>
+<rect x="230" y="192" width="1.0" height="12" rx="4" fill="#257de0"><title>p95: 0.11 ms</title></rect>
+<text x="237.0" y="202" fill="#666666">0.11 ms</text>
+<text x="222" y="236" text-anchor="end" fill="#191919">tool_policy</text>
+<rect x="230" y="226" width="1.8" height="12" rx="4" fill="#257de0"><title>p95: 0.25 ms</title></rect>
+<text x="237.8" y="236" fill="#666666">0.25 ms</text>
+<text x="222" y="270" text-anchor="end" fill="#191919">classifier</text>
+<rect x="230" y="260" width="360.0" height="12" rx="4" fill="#257de0"><title>p95: 50.29 ms</title></rect>
+<text x="596.0" y="270" fill="#666666">50.29 ms</text>
+</svg>
