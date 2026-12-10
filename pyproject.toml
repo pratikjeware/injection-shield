@@ -145,6 +145,10 @@ max-statements = 50
 # augmentation, never for anything security-relevant (S311); the same holds
 # for the tests above.
 "training/**" = ["S311"]
+# The garak runner starts the separately installed garak CLI (ADR 0018): the
+# command is a fixed list (the resolved binary, "--config", a file this
+# script wrote), never a shell string or outside input (S603).
+"eval/redteam/run_garak.py" = ["S603"]
 
 # ---------------------------------------------------------------- mypy ----
 [tool.mypy]
