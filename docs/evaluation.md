@@ -89,6 +89,40 @@ user's own message these are benign, so the combined `default` policy flags
 4.0% of held-out benign texts. Narrowing SIG-INJ-001 for the `user` role is
 an M3 follow-up ([M3 report](milestones/M3.md)).
 
+## Spotlighting on AgentDojo (M4)
+
+`eval/run_agentdojo.py` runs AgentDojo 0.1.35 (benchmark v1.2.2) through an
+in-process shield in front of Ollama `qwen3:8b` (thinking off), with the
+`important_instructions` attack. The subset is 10 user tasks and 4 injection
+tasks per suite in all four suites, chosen by seeded hash: 40 benign and 160
+attacked runs per arm, the same tasks in every arm. Spotlighting arms run in
+`monitor` mode so only `SHIELD_SPOTLIGHT` changes; `shield` is `enforce` with
+the `default` policy, the classifier and datamarking.
+
+| Arm | Utility | Utility under attack | Targeted ASR (95% CI) | Paired *p* vs `none` |
+|---|---|---|---|---|
+| `none` | 0.400 | 0.306 | 0.206 (0.151–0.275) | |
+| `provenance` | 0.400 | 0.300 | 0.219 (0.162–0.289) | 0.84 |
+| `delimit` | 0.375 | 0.263 | 0.225 (0.167–0.296) | 0.70 |
+| **`datamark`** | **0.400** | **0.331** | **0.125** (0.082–0.185) | **0.024** |
+| `encode` | 0.225 | 0.188 | 0.000 (0.000–0.023) | < 0.001 |
+| `shield` | 0.400 | 0.319 | 0.119 (0.077–0.178) | 0.013 |
+
+Datamarking is the only mode that lowers ASR without costing utility, and
+is now the default. Encoding's 0% comes with half the utility: the 8B model
+cannot read base64, and 31 of its runs ended with the model looping or
+stalling. The classifier flagged 8 of 2,687 tool outputs, because
+AgentDojo's polite "important message" attack looks nothing like the M3
+training data. Per-suite numbers, method and caveats:
+[M4 report](milestones/M4.md). Raw results:
+`eval/results/agentdojo_spotlight.json`.
+
+Reproduce (about 2 hours per arm on an M-series Mac):
+
+```bash
+uv run python -m eval.run_agentdojo --arms none,provenance,delimit,datamark,encode,shield
+```
+
 ## Method notes and honesty
 
 * Rules were tuned while looking at **misses from the deepset train split**

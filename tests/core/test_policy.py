@@ -40,11 +40,18 @@ def test_builtin_policies_are_default_and_strict() -> None:
     assert list(builtin_policies()) == ["default", "strict"]
 
 
-@pytest.mark.parametrize("name", ["default", "strict"])
-def test_builtin_policies_load_and_block_everywhere(name: str) -> None:
-    policy = load_policy(name)
-    assert policy.name == name
+def test_strict_policy_blocks_everywhere() -> None:
+    policy = load_policy("strict")
+    assert policy.name == "strict"
     assert {policy.action_for(c) for c in Context} == {Action.BLOCK}
+
+
+def test_default_policy_sanitizes_untrusted_content_and_blocks_the_rest() -> None:
+    policy = load_policy("default")
+    assert policy.name == "default"
+    assert policy.action_for(Context.INDIRECT) is Action.SANITIZE
+    assert policy.action_for(Context.DIRECT) is Action.BLOCK
+    assert policy.action_for(Context.OUTPUT) is Action.BLOCK
 
 
 def test_strict_policy_has_the_lower_threshold() -> None:
@@ -64,11 +71,31 @@ def test_unknown_policy_names_the_builtins() -> None:
         load_policy("lenient")
 
 
-@pytest.mark.parametrize("action", sorted({a.value for a in Action} - SUPPORTED_ACTIONS))
-def test_unsupported_actions_are_rejected(tmp_path: Path, action: str) -> None:
-    path = _write(tmp_path, _policy(on_indirect_injection=action))
+_RULES = {
+    Context.DIRECT: "on_direct_injection",
+    Context.INDIRECT: "on_indirect_injection",
+    Context.OUTPUT: "on_output_exfiltration",
+}
+
+
+@pytest.mark.parametrize(
+    ("rule", "action"),
+    [
+        (_RULES[context], action.value)
+        for context in Context
+        for action in Action
+        if action not in SUPPORTED_ACTIONS[context.value]
+    ],
+)
+def test_unsupported_actions_are_rejected(tmp_path: Path, rule: str, action: str) -> None:
+    path = _write(tmp_path, _policy(**{rule: action}))
     with pytest.raises(PolicyError, match="not supported yet"):
         load_policy(str(path))
+
+
+def test_sanitize_is_supported_for_indirect_content(tmp_path: Path) -> None:
+    policy = load_policy(str(_write(tmp_path, _policy(on_indirect_injection="sanitize"))))
+    assert policy.action_for(Context.INDIRECT) is Action.SANITIZE
 
 
 @pytest.mark.parametrize(

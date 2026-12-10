@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M3 (ML classifier) complete: the proxy now adds a fine-tuned DeBERTa-v3-small classifier (int8 ONNX, CPU) to the normaliser and 50 signatures. On held-out data it flags 1.2% of benign texts while catching 70% of attacks, and 86% of BIPIA indirect injections, ahead of the ProtectAI v2 baseline on every set. The 30 ms latency target was missed (69 ms per 512-token window; 21 ms for a median message). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M3 report](docs/milestones/M3.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
+**Status:** milestone M4 (spotlighting and tool-output handling) complete: the proxy marks untrusted tool output before the model sees it (delimiting, datamarking or base64) and can sanitize flagged tool output instead of blocking the request. On an AgentDojo subset with `qwen3:8b`, datamarking cut targeted attack success from 20.6% to 12.5% with no utility cost, and is now the default. M3 added a fine-tuned DeBERTa-v3-small classifier (1.2% benign FPR on held-out data). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M4 report](docs/milestones/M4.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
 
 ## Quickstart (development)
 
@@ -315,14 +315,16 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M4 — Spotlighting & Tool-Output Handling (Week 6)
-- [ ] Implement three spotlighting modes for untrusted content:
+- [x] Implement three spotlighting modes for untrusted content:
   1. **Delimiting** with random boundary tokens per request
   2. **Datamarking** (interleave a marker char, e.g. `ˆ`, between words)
   3. **Encoding** (base64 the untrusted content; system prompt tells model it's data — only works with stronger models; measure)
-- [ ] System prompt templates explaining provenance to the model.
-- [ ] `on_indirect_injection: sanitize` → remove/neutralise flagged spans, or replace whole tool output with a safe summary + warning.
+- [x] System prompt templates explaining provenance to the model.
+- [x] `on_indirect_injection: sanitize` → remove/neutralise flagged spans, or replace whole tool output with a safe summary + warning.
 
 **Acceptance:** ablation shows ASR change per spotlighting mode on AgentDojo subset.
+
+**Met (2026-12-10):** targeted ASR 20.6% with no spotlighting, 21.9% with the provenance notice, 22.5% delimiting, **12.5% datamarking** (utility unchanged at 40%), 0% encoding (utility down to 22.5%). See the [M4 report](docs/milestones/M4.md).
 
 ---
 

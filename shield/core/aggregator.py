@@ -7,7 +7,7 @@ ADR 0011 explains the rule and ADR 0014 how the classifier joined it.
 Example:
     >>> from shield.core.policy import Context, load_policy
     >>> v = Verdict(score=0.9, label=Label.INJECTION, layer=Layer.HEURISTICS)
-    >>> aggregate([v], load_policy("default"), Context.INDIRECT).action
+    >>> aggregate([v], load_policy("default"), Context.DIRECT).action
     <Action.BLOCK: 'block'>
 """
 

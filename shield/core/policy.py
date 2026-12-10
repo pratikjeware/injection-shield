@@ -15,7 +15,7 @@ one by name or points at a YAML file. ADR 0011 records the design and
 
 Example:
     >>> load_policy("default").action_for(Context.INDIRECT)
-    <Action.BLOCK: 'block'>
+    <Action.SANITIZE: 'sanitize'>
 """
 
 from __future__ import annotations
@@ -32,10 +32,15 @@ from shield.core.types import Action
 
 _MODEL_CONFIG = ConfigDict(frozen=True, strict=True, extra="forbid")
 
-SUPPORTED_ACTIONS = frozenset({Action.ALLOW, Action.BLOCK})
-"""Actions the shield can carry out today. ``sanitize`` arrives with
-spotlighting (M4) and ``require_confirmation`` with the tool-call policy (M5);
-a policy that asks for them is rejected rather than silently downgraded."""
+SUPPORTED_ACTIONS = {
+    "direct": frozenset({Action.ALLOW, Action.BLOCK}),
+    "indirect": frozenset({Action.ALLOW, Action.SANITIZE, Action.BLOCK}),
+    "output": frozenset({Action.ALLOW, Action.BLOCK}),
+}
+"""Actions the shield can carry out today, per context. ``sanitize`` replaces
+untrusted content (M4), so it applies to indirect content only;
+``require_confirmation`` arrives with the tool-call policy (M5). A policy that
+asks for an unsupported action is rejected rather than silently downgraded."""
 
 
 CLASSIFIER_LABEL_FLOOR = 0.5
@@ -82,7 +87,8 @@ class Policy(BaseModel):
         description: One line on what the policy is for.
         thresholds: Scores that trigger an action.
         on_direct_injection: Action for trusted user messages.
-        on_indirect_injection: Action for untrusted content.
+        on_indirect_injection: Action for untrusted content; the only
+            context that may use ``sanitize``.
         on_output_exfiltration: Action for model output and tool-call
             arguments.
 
@@ -103,8 +109,9 @@ class Policy(BaseModel):
     def _actions_are_supported(self) -> Self:
         for context in Context:
             action = self.action_for(context)
-            if action not in SUPPORTED_ACTIONS:
-                supported = ", ".join(sorted(SUPPORTED_ACTIONS))
+            allowed = SUPPORTED_ACTIONS[context.value]
+            if action not in allowed:
+                supported = ", ".join(sorted(allowed))
                 msg = (
                     f"action '{action}' for {context} content is not supported yet; use {supported}"
                 )

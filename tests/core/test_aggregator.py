@@ -19,7 +19,7 @@ def _verdict(
 
 def test_score_at_the_threshold_triggers_the_context_action() -> None:
     decision = aggregate([_verdict(0.85)], DEFAULT, Context.INDIRECT)
-    assert decision.action is Action.BLOCK
+    assert decision.action is Action.SANITIZE
     assert decision.reasons == ("SIG-INJ-001 x",)
 
 

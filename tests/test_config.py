@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from shield.config import Mode, ShieldSettings
+from shield.layers.spotlight import SpotlightMode
 
 
 def test_defaults_are_safe_for_a_laptop() -> None:
@@ -15,6 +16,8 @@ def test_defaults_are_safe_for_a_laptop() -> None:
     assert settings.mode is Mode.MONITOR
     assert settings.upstream_api_key is None
     assert settings.event_log_path == Path("logs/shield-events.ndjson")
+    # Chosen by the M4 AgentDojo ablation (docs/milestones/M4.md).
+    assert settings.spotlight is SpotlightMode.DATAMARK
 
 
 def test_environment_overrides(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,4 +1,4 @@
-# Default policy: block only high-confidence findings.
+# Default policy: act only on high-confidence findings.
 #
 # Heuristic verdict scores come from signature severity: low 0.3, medium 0.6,
 # high 0.9, critical 1.0. A threshold of 0.85 acts on high and critical
@@ -9,11 +9,14 @@
 # 512-token windows. 0.95 was chosen on the validation split at 1% benign false
 # positives; on the held-out test split it flags 1.2% of benign texts
 # (docs/model-card.md). Ignored unless SHIELD_CLASSIFIER_DIR is set.
+#
+# Flagged untrusted content (tool output, documents) is sanitized: replaced by a
+# short notice so the agent can continue and tell the user (ADR 0015).
 name: default
-description: Block high and critical signature matches and confident classifier verdicts.
+description: Act on high and critical signature matches and confident classifier verdicts; sanitize flagged untrusted content.
 thresholds:
   heuristics_block: 0.85
   classifier_block: 0.95
 on_direct_injection: block
-on_indirect_injection: block
+on_indirect_injection: sanitize
 on_output_exfiltration: block

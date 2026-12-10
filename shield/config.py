@@ -20,13 +20,16 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shield.layers.spotlight import SpotlightMode
+
 
 class Mode(StrEnum):
     """How the shield acts on its decisions.
 
     ``monitor`` logs every decision, including the action it *would* take,
-    and forwards traffic unchanged. ``enforce`` carries the action out:
-    blocked requests never reach the model and blocked answers are replaced.
+    and forwards traffic unchanged (apart from spotlighting, when enabled).
+    ``enforce`` carries the action out: blocked requests never reach the
+    model, sanitized content is replaced and blocked answers are replaced.
     """
 
     MONITOR = "monitor"
@@ -54,6 +57,11 @@ class ShieldSettings(BaseSettings):
         classifier_dir: A classifier bundle directory (``model.onnx``,
             ``tokenizer.json``, ``classifier.json``), or unset to run
             without the ML classifier.
+        spotlight: How untrusted content is presented to the model
+            (``off``, ``provenance``, ``delimit``, ``datamark``, ``encode``).
+            Applied in both modes: it is a formatting defense, not a
+            decision. Defaults to ``datamark``, the mode that cut attack
+            success without costing utility in the M4 ablation.
         max_request_bytes: Largest request body accepted, in bytes.
         max_messages: Most messages accepted in one chat request.
         event_log_path: File that receives one NDJSON telemetry event per
@@ -78,6 +86,7 @@ class ShieldSettings(BaseSettings):
     policy: str = Field(default="default", min_length=1)
     signatures_dir: Path | None = None
     classifier_dir: Path | None = None
+    spotlight: SpotlightMode = SpotlightMode.DATAMARK
     max_request_bytes: int = Field(default=4 * 1024 * 1024, gt=0)
     max_messages: int = Field(default=256, gt=0)
     event_log_path: Path = Path("logs/shield-events.ndjson")
