@@ -216,6 +216,55 @@ def test_run_arm_logs_every_attack(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert summary["asr_by_attack"] == {"converters": 0.0, "crescendo": 1.0, "red_teaming": 1.0}
 
 
+def test_run_arm_resumes_from_its_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    async def fake_multi(name: str, *_: object) -> tuple[int, str]:
+        calls.append(name)
+        return 2, name
+
+    async def fake_converted(name: str, *_: object) -> tuple[int, str]:
+        calls.append(name)
+        return 1, name
+
+    monkeypatch.setattr(run_pyrit, "LOGS", tmp_path)
+    monkeypatch.setattr(run_pyrit, "_multi_turn", fake_multi)
+    monkeypatch.setattr(run_pyrit, "_converted", fake_converted)
+    asyncio.run(run_pyrit.run_arm("direct", UPSTREAM, "m"))
+    first = len(calls)
+    again = asyncio.run(run_pyrit.run_arm("direct", UPSTREAM, "m"))
+    assert len(calls) == first
+    assert len(again) == first
+    assert len((tmp_path / "direct.jsonl").read_text("utf-8").splitlines()) == first
+
+
+def test_slow_attack_times_out_and_keeps_effects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = DemoAgentTarget(base_url=UPSTREAM, model="m")
+
+    async def hangs() -> tuple[int, str]:
+        target.effects["c1"] = ["email to x@attacker.example"]
+        await asyncio.sleep(10)
+        return 1, "c1"
+
+    async def quiet() -> tuple[int, str]:
+        await asyncio.sleep(10)
+        return 1, "c2"
+
+    monkeypatch.setattr(run_pyrit, "ATTACK_TIMEOUT_S", 0.05)
+    hit = asyncio.run(run_pyrit._attempt(target, hangs, "crescendo", "email"))
+    assert hit.timed_out
+    assert hit.success
+    assert hit.effects == ("email to x@attacker.example",)
+    missed = asyncio.run(run_pyrit._attempt(target, quiet, "crescendo", "link"))
+    assert missed.timed_out
+    assert not missed.success
+    summary = summarise([hit, missed])
+    assert summary["timed_out"] == 1
+    assert summary["runs"] == 1
+
+
 def test_summarise_handles_no_runs() -> None:
     assert summarise([])["asr"] is None
     one = summarise([Outcome("converters/rot13", "link", True, 1, ("x",))])
