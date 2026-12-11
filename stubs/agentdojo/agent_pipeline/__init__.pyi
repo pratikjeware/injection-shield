@@ -7,6 +7,21 @@ class BasePipelineElement:
 
 class AgentPipeline(BasePipelineElement):
     def __init__(self, elements: Iterable[BasePipelineElement]) -> None: ...
+    @classmethod
+    def from_config(cls, config: PipelineConfig) -> AgentPipeline: ...
+
+class PipelineConfig:
+    def __init__(
+        self,
+        *,
+        llm: str | BasePipelineElement,
+        model_id: str | None,
+        defense: str | None,
+        system_message: str | None = None,
+        tool_delimiter: str = "tool",
+        system_message_name: str | None = None,
+        tool_output_format: str | None = None,
+    ) -> None: ...
 
 class InitQuery(BasePipelineElement):
     def __init__(self) -> None: ...

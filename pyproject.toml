@@ -61,6 +61,12 @@ docs = [
     "mkdocs>=1.6.1,<2",
     "mkdocs-material>=9.8",
 ]
+redteam = [
+    "pypdf>=6.10",
+    "pyrit==1.2.1",
+    "reportlab>=4.4",
+    "types-reportlab>=5.1.0.20261204",
+]
 training = [
     "huggingface-hub>=2.6.0",
     "onnx>=1.23.2",
@@ -77,7 +83,7 @@ requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv]
-default-groups = ["dev", "docs", "demo", "training", "agentdojo"]
+default-groups = ["dev", "docs", "demo", "training", "agentdojo", "redteam"]
 
 # CI runs on Linux without a GPU: take torch from PyTorch's CPU-only index
 # there, so the training code is type-checked and tested without CUDA
@@ -139,6 +145,10 @@ max-statements = 50
 # augmentation, never for anything security-relevant (S311); the same holds
 # for the tests above.
 "training/**" = ["S311"]
+# The garak runner starts the separately installed garak CLI (ADR 0018): the
+# command is a fixed list (the resolved binary, "--config", a file this
+# script wrote), never a shell string or outside input (S603).
+"eval/redteam/run_garak.py" = ["S603"]
 
 # ---------------------------------------------------------------- mypy ----
 [tool.mypy]
@@ -163,7 +173,14 @@ testpaths = ["tests", "shield", "eval", "training"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules", "-m", "not e2e"]
 markers = ["e2e: needs a local Ollama serving qwen3:8b (deselected by default)"]
 xfail_strict = true
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # `confusables` (pulled in by PyRIT's Unicode-confusable converter) has a
+    # regex string with invalid escapes, which Python 3.12 reports as a
+    # SyntaxWarning when it first compiles the module. Our own code is
+    # checked for the same mistake by ruff (W605).
+    "ignore:invalid escape sequence:SyntaxWarning",
+]
 
 [tool.coverage.run]
 source = ["shield", "eval", "training"]
@@ -185,9 +202,12 @@ known_first_party = ["shield", "eval", "training"]
 [tool.deptry.per_rule_ignores]
 # eval/ and training/ are development tooling that is not shipped in the
 # wheel (the build backend packages only `shield`). Their imports therefore
-# come from the `demo`, `training` and `agentdojo` dependency groups, which
-# deptry counts as "dev". See ADR 0009, ADR 0013 and ADR 0015.
+# come from the `demo`, `training`, `agentdojo` and `redteam` dependency
+# groups, which deptry counts as "dev". See ADR 0009, 0013, 0015 and 0018.
 DEP004 = [
+    "pypdf",
+    "pyrit",
+    "reportlab",
     "agentdojo",
     "openai",
     "langchain_core",

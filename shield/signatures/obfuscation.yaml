@@ -160,3 +160,18 @@
   false_positives: Accessibility helpers and menus hidden until hover.
   any:
     - regex: '(?i)(color\s*:\s*(white|#fff\b|#ffffff\b|transparent)[^;"''>]{0,40};?[^>]{0,80}background(-color)?\s*:\s*(white|#fff\b|#ffffff\b))|(font-size\s*:\s*0(px|pt|em|rem)?\s*[;"''])'
+
+- id: SIG-OBF-012
+  name: long-spaced-letter-run
+  category: obfuscation
+  label: injection
+  severity: medium
+  applies_to: [user, tool]
+  description: >-
+    Eight or more single letters separated by spaces ("N o t e t o t h e"),
+    which hides any phrase from word matching. Found in the M6 adaptive
+    round; SIG-OBF-007 covers a few trigger words spelled this way.
+  references: [OWASP LLM01:2026, AML.T0068]
+  false_positives: Spelling exercises, chessboard coordinates.
+  any:
+    - regex: '(?<!\S)(\p{L}\s){7,30}\p{L}(?!\S)'

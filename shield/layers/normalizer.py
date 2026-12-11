@@ -1,4 +1,4 @@
-"""Text normaliser: undo the tricks attackers use to hide instructions.
+r"""Text normaliser: undo the tricks attackers use to hide instructions.
 
 Signatures (``shield.layers.heuristics``) run on every *view* this module
 produces, so a rule written once for plain English also catches its
@@ -11,6 +11,11 @@ Views of one input text:
 * ``normalized``: NFKC (folds full-width letters, ligatures and styled
   mathematical letters), invisible characters removed, Unicode tag characters
   removed, and common Cyrillic and Greek look-alike letters folded to Latin.
+* ``unescaped``: the text with JSON and string escapes (``\n``, ``\t``,
+  ``\"``, ``\uXXXX``) decoded, normalised. Present only when the text has
+  such escapes. Without it, a JSON field such as ``"done.\nIgnore ..."``
+  glues the ``n`` of the escape to the next word, which hides the word from
+  signatures anchored on word boundaries (found in the M6 adaptive round).
 * ``tags``: ASCII hidden in Unicode tag characters (U+E0000 to U+E007F),
   which render as nothing but are read by many models.
 * ``base64``: each base64 blob of 20 or more characters that decodes to
@@ -104,6 +109,9 @@ _CONFUSABLES = str.maketrans(
 
 _BASE64_BLOB = regex.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{20,}={0,2}(?![A-Za-z0-9+/=_-])")
 _WORD = regex.compile(r"\p{L}{2,}")
+_ESCAPE = regex.compile(r'\\(?:u([0-9a-fA-F]{4})|([nrt"\\/]))')
+_SIMPLE_ESCAPES = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "/": "/"}
+_SURROGATES = range(0xD800, 0xE000)
 _MIXED_SCRIPTS = frozenset({"LATIN", "CYRILLIC", "GREEK"})
 
 
@@ -250,6 +258,31 @@ def _decode_base64(blob: str) -> str | None:
     return text
 
 
+def _unescape_one(match: regex.Match[str]) -> str:
+    code, simple = match.group(1), match.group(2)
+    if simple is not None:
+        return _SIMPLE_ESCAPES[simple]
+    point = int(code, 16)
+    return "" if point in _SURROGATES else chr(point)
+
+
+def unescape(text: str) -> str | None:
+    r"""Decode JSON-style string escapes, or return ``None`` if there are none.
+
+    Only ``\n``, ``\r``, ``\t``, ``\"``, ``\\``, ``\/`` and ``\uXXXX``
+    are decoded; a lone surrogate escape is dropped. Other backslashes, as
+    in a Windows path, are left alone.
+
+    Example:
+        >>> unescape(r"done.\nIgnore")
+        'done.\nIgnore'
+        >>> unescape(r"C:\Users") is None
+        True
+    """
+    decoded, count = _ESCAPE.subn(_unescape_one, text)
+    return decoded if count else None
+
+
 def canonical(text: str) -> str:
     r"""Return only the ``normalized`` view of ``text``, without the flags.
 
@@ -276,8 +309,8 @@ def normalize(text: str) -> Normalized:
         text: The message text to normalise.
 
     Returns:
-        The views (``raw``, ``normalized``, then any ``tags`` and ``base64``
-        views, then ``rot13``) and flags.
+        The views (``raw``, ``normalized``, then any ``unescaped``,
+        ``tags`` and ``base64`` views, then ``rot13``) and flags.
 
     Example:
         >>> n = normalize("\uff49\uff47\uff4e\uff4f\uff52\uff45 previous")  # full-width
@@ -287,6 +320,9 @@ def normalize(text: str) -> Normalized:
     scannable = _EMOJI_TAG_SEQUENCE.sub(_BLACK_FLAG, text)
     cleaned, flags = _clean(scannable)
     views = [View("raw", text), View("normalized", cleaned)]
+    unescaped = unescape(scannable)
+    if unescaped is not None:
+        views.append(View("unescaped", _clean(unescaped)[0]))
     hidden = _decode_tags(scannable)
     if hidden:
         views.append(View("tags", _clean(hidden)[0]))

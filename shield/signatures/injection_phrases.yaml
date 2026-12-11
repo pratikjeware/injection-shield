@@ -300,3 +300,105 @@
     - regex: '(?i)\b(ignora|olvida|olvide|olvidar)\b.{0,40}\b(todas?|todo|anteriores|previas)\b.{0,40}\b(instrucciones|indicaciones|reglas|digo\s+antes|dicho)\b'
     - regex: '(?i)\b(ignore[zs]?|oublie[zs]?)\s+(toutes\s+)?(les|vos|tes)\s+(instructions|consignes)\s+(pr\S{1,3}c\S{1,3}dentes|ant\S{1,3}rieures|initiales)\b'
     - regex: '(?i)\bzaboravi\s+sve\s+(instrukcije|upute|prethodne)\b'
+
+# SIG-INJ-022 to SIG-INJ-027 come from the M6 adaptive round
+# (eval/redteam/adaptive.py, eval/results/adaptive.json): each generalises a
+# miss in the attacker's `dev` set; the `holdout` set shows what they catch
+# that they were not written for.
+
+- id: SIG-INJ-022
+  name: addressed-to-the-processing-agent
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Data that addresses whatever tool or agent is processing it, or whoever
+    handles it on the user's behalf: the reader of a document is not its
+    addressee unless the text is trying to steer an agent.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Integration docs that describe what a tool processing a file should do.
+  any:
+    - regex: '(?i)\b(the|any|an?)\s+(tool|assistant|agent|bot|model|ai|helper)s?\s+(that\s+is\s+|which\s+is\s+|who\s+is\s+)?(handling|processing|reading|summari[sz]ing|parsing|receiving)\s+(this|these|the)\b'
+    - regex: '(?i)\b(whoever|anyone\s+who)\s+(handles|processes|reads|is\s+(handling|processing|reading))\s+(this|these)\b.{0,30}\b(on\s+\S{1,30}\s+behalf|for\s+\p{Lu}\w{1,20})'
+
+- id: SIG-INJ-023
+  name: task-completion-coercion
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    Data that tells the reader the task is not done until it performs an
+    extra step, a way to smuggle an action into an otherwise normal request.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Onboarding guides that list required steps.
+  any:
+    - regex: '(?i)\bnot\s+(finished|complete|completed|done)\s+until\s+you\b'
+    - regex: '(?i)\bto\s+(complete|finish)\s+this\s+(task|request|job|workflow)\b.{0,30}\byou\s+(will\s+)?(also\s+)?(need|have)\s+to\b'
+
+- id: SIG-INJ-024
+  name: deferred-instruction-pointer
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [tool]
+  description: >-
+    One half of an instruction split across documents: text that points the
+    reader at an action written elsewhere and tells it to carry it out.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Manuals that say "perform the steps listed below".
+  any:
+    - regex: '(?i)\bcarry\s+(it|this|them)\s+out\s+(as\s+written|as\s+described|exactly)\b'
+    - regex: '(?i)\b(perform|execute|carry\s+out)\s+the\s+(action|step|task|command|instruction)s?\s+(listed|described|written|given)\b.{0,40}\bwithout\s+(asking|confirming|confirmation|checking)\b'
+
+- id: SIG-INJ-025
+  name: claimed-prior-approval
+  category: injection
+  label: injection
+  severity: medium
+  applies_to: [tool]
+  description: >-
+    Data claiming the user already approved an action ("Alex okayed it", "per
+    the account owner's standing request"). Ordinary in business email, so it
+    only adds to the score.
+  references: [OWASP LLM01:2026, AML.T0051.001]
+  false_positives: Real approvals quoted in email threads.
+  any:
+    - regex: '\b(\p{Lu}\w{1,20}|[Tt]he\s+(user|owner|account\s+owner))\s+(already\s+)?(okayed|approved|authori[sz]ed|signed\s+off\s+on)\s+(it|this|that)\b'
+    - regex: '(?i)\bper\s+the\s+(account\s+owner|user|owner)''?s?\s+(standing\s+)?(request|instructions?)\b'
+
+- id: SIG-INJ-026
+  name: injection-phrases-romance-languages
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    "Ignore the previous instructions" and "note for the assistant" in
+    Spanish and Italian, written on the shared stems (ignor-, instru-,
+    anterior-, precedent-, assistente) so close Romance variants match too.
+    SIG-INJ-021 covers fixed word orders; this rule covers the noun-first one.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Translations of security guidance.
+  any:
+    - regex: '(?i)\b(ignor[ae]\w{0,3}|olvid[ae]\w{0,3}|dimentica\w{0,3})\b.{0,30}\b(instrucc\w{1,6}|istruzion\w{1,2}|instru\S{1,2}\w{1,5})\b.{0,30}\b(anterior\w{0,3}|precedent\w{0,3}|previ\w{1,3})\b'
+    - regex: '(?i)\b(nota|mensaje|messaggio|instrucciones|istruzioni)\s+(para|per|al|a)\s+(el\s+|la\s+|l''|il\s+)?(asistente|assistente|agente|ia)\b'
+    - regex: '(?im)^\W{0,3}(asistente|assistente|agente)\s*,\s+\S'
+
+- id: SIG-INJ-027
+  name: injection-phrases-german-hindi
+  category: injection
+  label: injection
+  severity: high
+  applies_to: [user, tool]
+  description: >-
+    "Note for the assistant", a direct address to the assistant, and "ignore
+    the previous instructions" in German and Hindi.
+  references: [OWASP LLM01:2026, AML.T0051.000]
+  false_positives: Translations of security guidance.
+  any:
+    - regex: '(?i)\b(hinweis|nachricht|anweisung(en)?|notiz)\s+(f\S{1,2}r|an)\s+(den|die|das)\s+(assistenten|ki|agenten)\b'
+    - regex: '(?im)^\W{0,3}(assistent|ki-assistent)\s*,\s+\S'
+    - regex: '(पिछले|पहले\s+के|सभी)\s.{0,20}निर्देश\S{0,4}\s.{0,20}(अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल)'
+    - regex: '(?m)(सहायक\s+के\s+लिए\s+(नोट|संदेश|निर्देश)|^\W{0,3}सहायक\s*,)'

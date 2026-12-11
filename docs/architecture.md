@@ -15,7 +15,7 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Pipeline, aggregator, policy loader | `shield/core/pipeline.py`, `aggregator.py`, `policy.py` | **Built (M2)** |
 | `monitor` and `enforce` modes, block responses | `shield/proxy/app.py`, `enforcement.py` | **Built (M2)** |
 | Streaming with the output guard (safe-boundary buffering) | `shield/proxy/streaming.py` | **Built (M5)** |
-| Normaliser and signature engine (50 rules) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
+| Normaliser and signature engine (57 rules, 7 added in M6) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
 | ML classifier (int8 ONNX, sliding windows) | `shield/layers/classifier.py` | **Built (M3)** |
 | Spotlighting (provenance notice, delimit, datamark, encode) and sanitize | `shield/layers/spotlight.py`, `shield/proxy/rewrite.py` | **Built (M4)** |
 | Tool registry, taint tracking, tool-call policy, output guard | `shield/core/tool_registry.py`, `shield/layers/taint.py`, `sensitive.py`, `tool_policy.py`, `output_guard.py` | **Built (M5)** |
