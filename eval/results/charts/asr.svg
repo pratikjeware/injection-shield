@@ -7,12 +7,15 @@
 <text x="178" y="41" fill="#666666">with shield</text>
 <line x1="230" y1="52" x2="230" y2="196" stroke="#e5e5e5"/>
 <text x="222" y="73" text-anchor="end" fill="#191919">AgentDojo targeted ASR</text>
-<rect x="230" y="56" width="72.0" height="12" rx="4" fill="#257de0"><title>without shield: 20%</title></rect>
-<text x="308.0" y="66" fill="#666666">20%</text>
-<text x="236" y="80" fill="#666666">pending</text>
+<rect x="230" y="56" width="97.2" height="12" rx="4" fill="#257de0"><title>without shield: 27%</title></rect>
+<text x="333.2" y="66" fill="#666666">27%</text>
+<rect x="230" y="70" width="8.5" height="12" rx="4" fill="#f47230"><title>with shield: 2%</title></rect>
+<text x="244.5" y="80" fill="#666666">2%</text>
 <text x="222" y="107" text-anchor="end" fill="#191919">Custom suite ASR (end to end)</text>
-<text x="236" y="100" fill="#666666">pending</text>
-<text x="236" y="114" fill="#666666">pending</text>
+<rect x="230" y="90" width="121.5" height="12" rx="4" fill="#257de0"><title>without shield: 34%</title></rect>
+<text x="357.5" y="100" fill="#666666">34%</text>
+<rect x="230" y="104" width="19.5" height="12" rx="4" fill="#f47230"><title>with shield: 5%</title></rect>
+<text x="255.5" y="114" fill="#666666">5%</text>
 <text x="222" y="141" text-anchor="end" fill="#191919">PyRIT attack success</text>
 <text x="236" y="134" fill="#666666">pending</text>
 <text x="236" y="148" fill="#666666">pending</text>
