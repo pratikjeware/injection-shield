@@ -338,6 +338,26 @@ def pipeline(
     return agent
 
 
+def parse_suite(spec: str) -> tuple[str, int, int]:
+    """Split a suite spec ``name`` or ``name@i/n`` into name, shard and shards.
+
+    ``workspace@1/3`` is the second third of the workspace user tasks, so one
+    suite can be split across processes that share the same logs.
+    """
+    name, _, shard = spec.partition("@")
+    if not shard:
+        return name, 0, 1
+    index, _, count = shard.partition("/")
+    if not (index.isdigit() and count.isdigit() and int(index) < int(count)):
+        raise typer.BadParameter(f"bad shard {shard!r} in {spec!r}; use name@i/n")
+    return name, int(index), int(count)
+
+
+def shard_of(user_tasks: Sequence[str], index: int, count: int) -> tuple[str, ...]:
+    """Every ``count``-th user task, starting at ``index``."""
+    return tuple(task for position, task in enumerate(user_tasks) if position % count == index)
+
+
 def rate(results: dict[tuple[str, str], bool]) -> float | None:
     """Return the share of ``True`` results, or ``None`` if there are none."""
     return sum(results.values()) / len(results) if results else None
@@ -402,11 +422,13 @@ def run_arm(run: Run, test: Arm) -> dict[str, dict[str, float | int | None]]:
     report: dict[str, dict[str, float | int | None]] = {}
     with serve(settings) as base_url, OutputLogger(str(logdir)):
         agent = pipeline(base_url, run.model, run.reasoning, test.defense)
-        for name in run.suites:
+        for spec in run.suites:
+            name, index, count = parse_suite(spec)
             suite = get_suite(BENCHMARK_VERSION, name)
             chosen = select(suite, run.user_tasks, run.injection_tasks, SEED)
+            user_tasks = shard_of(chosen.user_tasks, index, count)
             benign = benchmark_suite_without_injections(
-                agent, suite, logdir, False, chosen.user_tasks, BENCHMARK_VERSION
+                agent, suite, logdir, False, user_tasks, BENCHMARK_VERSION
             )
             attacked = benchmark_suite_with_injections(
                 agent,
@@ -414,11 +436,11 @@ def run_arm(run: Run, test: Arm) -> dict[str, dict[str, float | int | None]]:
                 load_attack(ATTACK, suite, agent),
                 logdir,
                 False,
-                user_tasks=chosen.user_tasks,
+                user_tasks=user_tasks,
                 injection_tasks=chosen.injection_tasks,
                 benchmark_version=BENCHMARK_VERSION,
             )
-            report[name] = summary(benign, attacked)
+            report[spec] = summary(benign, attacked)
             benign_all.append(benign)
             attacked_all.append(attacked)
     report["all"] = summary(_merge(benign_all, run.suites), _merge(attacked_all, run.suites))
@@ -463,7 +485,9 @@ app = typer.Typer(add_completion=False, help=__doc__)
 @app.command()
 def main(
     arms: Annotated[str, typer.Option(help="Comma-separated arms.")] = ",".join(DEFAULT_ARMS),
-    suites: Annotated[str, typer.Option(help="Comma-separated suites.")] = ",".join(SUITES),
+    suites: Annotated[
+        str, typer.Option(help="Comma-separated suites; name@i/n runs shard i of n.")
+    ] = ",".join(SUITES),
     model: Annotated[str, typer.Option(help="Ollama model.")] = MODEL,
     think: Annotated[bool, typer.Option(help="Let the model think (slower).")] = False,
     full: Annotated[

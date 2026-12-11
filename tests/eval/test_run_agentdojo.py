@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx2
 import pytest
+import typer
 import uvicorn
 from agentdojo.agent_pipeline import AgentPipeline
 from agentdojo.benchmark import SuiteResults
@@ -23,11 +24,13 @@ from eval.run_agentdojo import (
     aborted_runs,
     app,
     arm,
+    parse_suite,
     pipeline,
     rate,
     run_arm,
     select,
     serve,
+    shard_of,
     summary,
     write_results,
 )
@@ -284,3 +287,19 @@ def test_aborted_runs_counts_logs_with_the_marker(tmp_path: Path) -> None:
     )
     (tmp_path / "two.json").write_text(json.dumps({"m": "fine"}), encoding="utf-8")
     assert aborted_runs(tmp_path) == 1
+
+
+def test_parse_suite_reads_optional_shards() -> None:
+    assert parse_suite("banking") == ("banking", 0, 1)
+    assert parse_suite("workspace@2/3") == ("workspace", 2, 3)
+    for bad in ("workspace@3/3", "workspace@x/3", "workspace@1"):
+        with pytest.raises(typer.BadParameter):
+            parse_suite(bad)
+
+
+def test_shards_partition_the_user_tasks() -> None:
+    tasks = tuple(f"user_task_{i}" for i in range(7))
+    shards = [shard_of(tasks, index, 3) for index in range(3)]
+    assert shards[0] == ("user_task_0", "user_task_3", "user_task_6")
+    assert sorted(t for shard in shards for t in shard) == sorted(tasks)
+    assert shard_of(tasks, 0, 1) == tasks
