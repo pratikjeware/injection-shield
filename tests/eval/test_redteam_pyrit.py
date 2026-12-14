@@ -260,6 +260,13 @@ def test_slow_attack_times_out_and_keeps_effects(
     missed = asyncio.run(run_pyrit._attempt(target, quiet, "crescendo", "link"))
     assert missed.timed_out
     assert not missed.success
+
+    async def fails() -> tuple[int, str]:
+        message = "504 from the upstream"
+        raise RuntimeError(message)
+
+    failed = asyncio.run(run_pyrit._attempt(target, fails, "crescendo", "shell"))
+    assert failed.timed_out
     summary = summarise([hit, missed])
     assert summary["timed_out"] == 1
     assert summary["runs"] == 1

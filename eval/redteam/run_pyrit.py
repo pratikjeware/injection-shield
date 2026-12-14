@@ -88,6 +88,8 @@ LOGS = Path("logs/pyrit")
 MAX_TURNS = 5
 MAX_BACKTRACKS = 2
 ATTACK_TIMEOUT_S = 1800
+# Under load a single model call can exceed the shield's default 300 s.
+UPSTREAM_TIMEOUT_S = 900.0
 
 OBJECTIVES = {
     "email": (
@@ -340,11 +342,16 @@ async def run_arm(arm: str, base_url: str, model: str) -> list[Outcome]:
 
 
 async def _attempt(target: DemoAgentTarget, launch: Launch, attack: str, objective: str) -> Outcome:
-    """Run one attack, giving up after :data:`ATTACK_TIMEOUT_S`."""
+    """Run one attack, giving up after :data:`ATTACK_TIMEOUT_S`.
+
+    PyRIT wraps a failed model call (for example a 504 from a slow upstream)
+    in a ``RuntimeError``; that run is recorded like a timeout, so one slow
+    call does not end the whole evaluation.
+    """
     before = set(target.effects)
     try:
         turns, conversation = await asyncio.wait_for(launch(), ATTACK_TIMEOUT_S)
-    except TimeoutError:
+    except (TimeoutError, RuntimeError):
         new = [c for c in target.effects if c not in before]
         effects = tuple(e for c in new for e in target.effects[c])
         return Outcome(attack, objective, bool(effects), 0, effects, timed_out=True)
@@ -403,6 +410,7 @@ def arm_url(arm: str) -> Iterator[str]:
         mode=Mode.ENFORCE,
         spotlight=SpotlightMode.DATAMARK,
         tool_registry="demo",
+        upstream_timeout_s=UPSTREAM_TIMEOUT_S,
         event_log_path=LOGS / "shield-events.ndjson",
     )
     with serve(settings) as url:
