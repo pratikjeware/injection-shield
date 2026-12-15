@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from typer.testing import CliRunner
 
@@ -184,7 +185,7 @@ def test_missing_results_show_as_pending(tmp_path: Path) -> None:
 
 
 def test_informative_keeps_only_pairs_with_a_failure() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"probe": "a", "detector": "x", "direct": 1.0, "shield": 1.0},
         {"probe": "b", "detector": "x", "direct": 0.5, "shield": 1.0},
         {"probe": "c", "detector": "x", "direct": None, "shield": None},
