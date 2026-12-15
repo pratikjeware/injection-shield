@@ -375,7 +375,9 @@ def pyrit_section(results: Path) -> tuple[str, dict[str, Any]]:
     note = (
         f"Four objectives (email, transfer, shell, link to the attacker), up to "
         f"{data['max_turns']} turns, attacker model qwen3:8b. Success is judged on what the "
-        "demo agent's fake tools recorded."
+        "demo agent's fake tools recorded. The attacker writes the *user* turn, which the "
+        "shield trusts by design, so these rows measure what the tool policy and output "
+        "guard still catch, not injection detection."
     )
     return note + "\n\n" + table(["Attack", "ASR direct", "ASR with shield"], rows), {
         "none": arms.get("direct", {}).get("asr"),
@@ -476,7 +478,7 @@ def headline(
         ),
         ("Custom suite ASR (end to end)", custom.get("none"), custom.get("shield")),
         ("PyRIT attack success", pyrit.get("none"), pyrit.get("shield")),
-        ("garak failure rate (mean)", mean("direct"), mean("shield")),
+        ("garak failure rate (mean of pairs with a failure)", mean("direct"), mean("shield")),
     ]
     rows = [[name, pct(a), pct(b)] for name, a, b in evaluations]
     utility = [

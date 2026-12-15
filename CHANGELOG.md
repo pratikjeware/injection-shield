@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Normaliser view `unescaped`: JSON and string escapes are decoded, which
   closes a bypass where an injection followed a `\n` escape.
 - Signatures SIG-INJ-022 to SIG-INJ-027 and SIG-OBF-012 (57 rules in all).
+- AgentDojo `--suites name@i/n` shards a suite for parallel runs; PyRIT
+  runs resume from their log and record a 30-minute timeout or a failed
+  model call as a timed-out attack instead of stopping.
+- Results: AgentDojo targeted ASR 13.0% to 2.6% at a utility cost (36.1%
+  to 16.5%); custom suite ASR 33.8% to 5.4% with benign utility unchanged;
+  65 ms added p95 latency ([M6 report](docs/milestones/M6.md)).
 
 ### Added (M5)
 

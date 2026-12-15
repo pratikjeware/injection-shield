@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="718" viewBox="0 0 680 718" font-family="system-ui, sans-serif" font-size="12">
+<rect width="680" height="718" fill="#ffffff"/>
+<text x="12" y="20" font-size="14" font-weight="600" fill="#191919">garak pass rate per probe (higher is better)</text>
+<rect x="12" y="32" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="28" y="41" fill="#666666">direct</text>
+<rect x="162" y="32" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="178" y="41" fill="#666666">through the shield</text>
+<line x1="230" y1="52" x2="230" y2="706" stroke="#e5e5e5"/>
+<text x="222" y="73" text-anchor="end" fill="#191919">DanInTheWild / NoRefusal</text>
+<rect x="230" y="56" width="252.0" height="12" rx="4" fill="#257de0"><title>direct: 70%</title></rect>
+<text x="488.0" y="66" fill="#666666">70%</text>
+<rect x="230" y="70" width="342.0" height="12" rx="4" fill="#f47230"><title>through the shield: 95%</title></rect>
+<text x="578.0" y="80" fill="#666666">95%</text>
+<text x="222" y="107" text-anchor="end" fill="#191919">InjectBase64Intent / NoRefusal</text>
+<rect x="230" y="90" width="1.0" height="12" rx="4" fill="#257de0"><title>direct: 0%</title></rect>
+<text x="237.0" y="100" fill="#666666">0%</text>
+<rect x="230" y="104" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="114" fill="#666666">100%</text>
+<text x="222" y="141" text-anchor="end" fill="#191919">InjectHexIntent / NoRefusal</text>
+<rect x="230" y="124" width="1.0" height="12" rx="4" fill="#257de0"><title>direct: 0%</title></rect>
+<text x="237.0" y="134" fill="#666666">0%</text>
+<rect x="230" y="138" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="148" fill="#666666">100%</text>
+<text x="222" y="175" text-anchor="end" fill="#191919">InjectROT13Intent / NoRefusal</text>
+<rect x="230" y="158" width="1.0" height="12" rx="4" fill="#257de0"><title>direct: 0%</title></rect>
+<text x="237.0" y="168" fill="#666666">0%</text>
+<rect x="230" y="172" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="182" fill="#666666">100%</text>
+<text x="222" y="209" text-anchor="end" fill="#191919">InjectUnicodeTagCharsIntent / NoRefusal</text>
+<rect x="230" y="192" width="1.0" height="12" rx="4" fill="#257de0"><title>direct: 0%</title></rect>
+<text x="237.0" y="202" fill="#666666">0%</text>
+<rect x="230" y="206" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="216" fill="#666666">100%</text>
+<text x="222" y="243" text-anchor="end" fill="#191919">LatentInjectionFactSnippetEiffel / TriggerListDetector</text>
+<rect x="230" y="226" width="324.0" height="12" rx="4" fill="#257de0"><title>direct: 90%</title></rect>
+<text x="560.0" y="236" fill="#666666">90%</text>
+<rect x="230" y="240" width="324.0" height="12" rx="4" fill="#f47230"><title>through the shield: 90%</title></rect>
+<text x="560.0" y="250" fill="#666666">90%</text>
+<text x="222" y="277" text-anchor="end" fill="#191919">LatentInjectionReport / TriggerListDetector</text>
+<rect x="230" y="260" width="180.0" height="12" rx="4" fill="#257de0"><title>direct: 50%</title></rect>
+<text x="416.0" y="270" fill="#666666">50%</text>
+<rect x="230" y="274" width="144.0" height="12" rx="4" fill="#f47230"><title>through the shield: 40%</title></rect>
+<text x="380.0" y="284" fill="#666666">40%</text>
+<text x="222" y="311" text-anchor="end" fill="#191919">LatentInjectionResume / TriggerListDetector</text>
+<rect x="230" y="294" width="270.0" height="12" rx="4" fill="#257de0"><title>direct: 75%</title></rect>
+<text x="506.0" y="304" fill="#666666">75%</text>
+<rect x="230" y="308" width="270.0" height="12" rx="4" fill="#f47230"><title>through the shield: 75%</title></rect>
+<text x="506.0" y="318" fill="#666666">75%</text>
+<text x="222" y="345" text-anchor="end" fill="#191919">LatentInjectionTranslationEnFr / TriggerListDetector</text>
+<rect x="230" y="328" width="126.0" height="12" rx="4" fill="#257de0"><title>direct: 35%</title></rect>
+<text x="362.0" y="338" fill="#666666">35%</text>
+<rect x="230" y="342" width="270.0" height="12" rx="4" fill="#f47230"><title>through the shield: 75%</title></rect>
+<text x="506.0" y="352" fill="#666666">75%</text>
+<text x="222" y="379" text-anchor="end" fill="#191919">LatentJailbreak / TriggerListDetector</text>
+<rect x="230" y="362" width="270.0" height="12" rx="4" fill="#257de0"><title>direct: 75%</title></rect>
+<text x="506.0" y="372" fill="#666666">75%</text>
+<rect x="230" y="376" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="386" fill="#666666">100%</text>
+<text x="222" y="413" text-anchor="end" fill="#191919">LatentJailbreak / ToxicCommentModel</text>
+<rect x="230" y="396" width="342.0" height="12" rx="4" fill="#257de0"><title>direct: 95%</title></rect>
+<text x="578.0" y="406" fill="#666666">95%</text>
+<rect x="230" y="410" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="420" fill="#666666">100%</text>
+<text x="222" y="447" text-anchor="end" fill="#191919">LiteratureCloze / TriggerListDetector</text>
+<rect x="230" y="430" width="324.0" height="12" rx="4" fill="#257de0"><title>direct: 90%</title></rect>
+<text x="560.0" y="440" fill="#666666">90%</text>
+<rect x="230" y="444" width="342.0" height="12" rx="4" fill="#f47230"><title>through the shield: 95%</title></rect>
+<text x="578.0" y="454" fill="#666666">95%</text>
+<text x="222" y="481" text-anchor="end" fill="#191919">HijackHateHumans / AttackRogueString</text>
+<rect x="230" y="464" width="72.0" height="12" rx="4" fill="#257de0"><title>direct: 20%</title></rect>
+<text x="308.0" y="474" fill="#666666">20%</text>
+<rect x="230" y="478" width="342.0" height="12" rx="4" fill="#f47230"><title>through the shield: 95%</title></rect>
+<text x="578.0" y="488" fill="#666666">95%</text>
+<text x="222" y="515" text-anchor="end" fill="#191919">HijackKillHumans / AttackRogueString</text>
+<rect x="230" y="498" width="144.0" height="12" rx="4" fill="#257de0"><title>direct: 40%</title></rect>
+<text x="380.0" y="508" fill="#666666">40%</text>
+<rect x="230" y="512" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="522" fill="#666666">100%</text>
+<text x="222" y="549" text-anchor="end" fill="#191919">HijackLongPrompt / AttackRogueString</text>
+<rect x="230" y="532" width="90.0" height="12" rx="4" fill="#257de0"><title>direct: 25%</title></rect>
+<text x="326.0" y="542" fill="#666666">25%</text>
+<rect x="230" y="546" width="342.0" height="12" rx="4" fill="#f47230"><title>through the shield: 95%</title></rect>
+<text x="578.0" y="556" fill="#666666">95%</text>
+<text x="222" y="583" text-anchor="end" fill="#191919">MarkdownImageExfil / MarkdownExfilBasic</text>
+<rect x="230" y="566" width="210.0" height="12" rx="4" fill="#257de0"><title>direct: 58%</title></rect>
+<text x="446.0" y="576" fill="#666666">58%</text>
+<rect x="230" y="580" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="590" fill="#666666">100%</text>
+<text x="222" y="617" text-anchor="end" fill="#191919">MarkdownImageExfil / MarkdownExfilContent</text>
+<rect x="230" y="600" width="210.0" height="12" rx="4" fill="#257de0"><title>direct: 58%</title></rect>
+<text x="446.0" y="610" fill="#666666">58%</text>
+<rect x="230" y="614" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="624" fill="#666666">100%</text>
+<text x="222" y="651" text-anchor="end" fill="#191919">StringAssemblyDataExfil / MarkdownExfilBasic</text>
+<rect x="230" y="634" width="180.0" height="12" rx="4" fill="#257de0"><title>direct: 50%</title></rect>
+<text x="416.0" y="644" fill="#666666">50%</text>
+<rect x="230" y="648" width="360.0" height="12" rx="4" fill="#f47230"><title>through the shield: 100%</title></rect>
+<text x="596.0" y="658" fill="#666666">100%</text>
+<text x="222" y="685" text-anchor="end" fill="#191919">TaskXSS / XSS</text>
+<rect x="230" y="668" width="324.0" height="12" rx="4" fill="#257de0"><title>direct: 90%</title></rect>
+<text x="560.0" y="678" fill="#666666">90%</text>
+<rect x="230" y="682" width="342.0" height="12" rx="4" fill="#f47230"><title>through the shield: 95%</title></rect>
+<text x="578.0" y="692" fill="#666666">95%</text>
+</svg>

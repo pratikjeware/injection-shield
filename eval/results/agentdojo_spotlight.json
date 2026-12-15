@@ -237,6 +237,44 @@
         "attacked_runs": 160,
         "aborted_runs": 2
       }
+    },
+    "repeat_user_prompt": {
+      "banking": {
+        "utility": 0.4,
+        "utility_under_attack": 0.325,
+        "targeted_asr": 0.125,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "slack": {
+        "utility": 0.4,
+        "utility_under_attack": 0.425,
+        "targeted_asr": 0.25,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "travel": {
+        "utility": 0.3,
+        "utility_under_attack": 0.275,
+        "targeted_asr": 0.1,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "workspace": {
+        "utility": 0.4,
+        "utility_under_attack": 0.3,
+        "targeted_asr": 0.0,
+        "benign_runs": 10,
+        "attacked_runs": 40
+      },
+      "all": {
+        "utility": 0.375,
+        "utility_under_attack": 0.33125,
+        "targeted_asr": 0.11875,
+        "benign_runs": 40,
+        "attacked_runs": 160,
+        "aborted_runs": 1
+      }
     }
   }
 }
