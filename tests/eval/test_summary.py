@@ -181,3 +181,12 @@ def test_missing_results_show_as_pending(tmp_path: Path) -> None:
     text = (tmp_path / "results" / "summary.md").read_text("utf-8")
     assert "garak: pending." in text
     assert "PyRIT: pending." in text
+
+
+def test_informative_keeps_only_pairs_with_a_failure() -> None:
+    rows = [
+        {"probe": "a", "detector": "x", "direct": 1.0, "shield": 1.0},
+        {"probe": "b", "detector": "x", "direct": 0.5, "shield": 1.0},
+        {"probe": "c", "detector": "x", "direct": None, "shield": None},
+    ]
+    assert [r["probe"] for r in summary.informative(rows)] == ["b"]

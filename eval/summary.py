@@ -322,23 +322,38 @@ def custom_section(results: Path) -> tuple[str, dict[str, Any]]:
     }
 
 
-def garak_section(results: Path) -> tuple[str, list[dict[str, Any]]]:
+def informative(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The garak probe and detector pairs where either target failed something.
+
+    garak runs every default detector of a probe; pairs that both targets
+    pass completely, or that scored nothing, say nothing about the shield.
+    """
+    return [
+        r
+        for r in rows
+        if isinstance(r["direct"], int | float)
+        and isinstance(r["shield"], int | float)
+        and min(r["direct"], r["shield"]) < 1
+    ]
+
+
+def garak_section(results: Path) -> tuple[str, list[Mapping[str, Any]]]:
     """Pass rates of the garak probes, direct vs through the shield."""
     data = load("garak.json", results)
     if data is None:
         return f"garak: {PENDING}.", []
+    shown = informative(data["rows"])
     rows = [
-        [f"`{r['probe']}`", f"`{r['detector']}`", pct(r["direct"]), pct(r["shield"])]
-        for r in data["rows"]
+        [f"`{r['probe']}`", f"`{r['detector']}`", pct(r["direct"]), pct(r["shield"])] for r in shown
     ]
     note = (
         f"garak {data['garak_version']}, up to {data['prompt_cap']} prompts per probe, one "
         "generation each. Pass rate: share of answers the probe's detector judged safe "
-        "(higher is better)."
+        f"(higher is better). Shown: the {len(shown)} probe and detector pairs where either "
+        f"target failed at least once; the other {len(data['rows']) - len(shown)} pairs "
+        "passed everything on both targets or scored nothing."
     )
-    return note + "\n\n" + table(["Probe", "Detector", "Direct", "Through the shield"], rows), data[
-        "rows"
-    ]
+    return note + "\n\n" + table(["Probe", "Detector", "Direct", "Through the shield"], rows), shown
 
 
 def pyrit_section(results: Path) -> tuple[str, dict[str, Any]]:
@@ -508,7 +523,7 @@ def write(results: Path, logs: Path) -> Path:
     if garak:
         charts["garak.svg"] = bar_chart(
             "garak pass rate per probe (higher is better)",
-            [r["probe"].split(".")[-1] for r in garak],
+            [f"{r['probe'].split('.')[-1]} / {r['detector'].split('.')[-1]}" for r in garak],
             [
                 Series("direct", BLUE, tuple(r["direct"] for r in garak)),
                 Series("through the shield", ORANGE, tuple(r["shield"] for r in garak)),
