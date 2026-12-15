@@ -190,6 +190,14 @@ prompt for a tool call that carries untrusted data, or have a harmless
 answer blocked; an unattended benchmark has no one to confirm. A deployment
 with a person in the loop pays less, one without pays this much.
 
+On the seeded M4 subset (160 attacked runs, the same tasks in every arm)
+against AgentDojo's built-in defenses, targeted ASR and utility were: no
+defense 20.6% / 40.0%, the shield 8.1% / 17.5%, `tool_filter` 3.1% / 20.0%,
+`transformers_pi_detector` 1.9% / 15.0%, `repeat_user_prompt` 11.9% /
+37.5%, `spotlighting_with_delimiting` 20.0% / 42.5%. The two strongest
+baselines block more for a similar utility cost; the shield's edge is that
+it explains each decision and can ask a person instead of dropping data.
+
 ### PyRIT
 
 PyRIT's attacker writes the user turn, which the shield trusts by design,

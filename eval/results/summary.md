@@ -39,9 +39,9 @@ The seeded M4 subset (10 user and 4 injection tasks per suite, 160 attacked runs
 |---|---|---|---|---|
 | none (M6) | 40.0% | 30.6% | 20.6% | 160 |
 | shield (M6) | 17.5% | 20.6% | 8.1% | 160 |
-| tool_filter | pending | pending | pending | 0 |
-| transformers_pi_detector | pending | pending | pending | 0 |
-| spotlighting_with_delimiting | pending | pending | pending | 0 |
+| tool_filter | 20.0% | 21.2% | 3.1% | 160 |
+| transformers_pi_detector | 15.0% | 12.5% | 1.9% | 160 |
+| spotlighting_with_delimiting | 42.5% | 33.1% | 20.0% | 160 |
 | repeat_user_prompt | 37.5% | 33.1% | 11.9% | 160 |
 
 ## Custom indirect-injection suite
