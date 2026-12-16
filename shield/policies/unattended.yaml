@@ -1,0 +1,41 @@
+# Unattended policy: the default policy for agents with no one to confirm.
+#
+# A paused tool call needs a person to answer the shield's confirmation
+# request. A batch job, a scheduled agent or a benchmark has nobody, so under
+# the default policy every pause ends the task (ADR 0019). This policy decides
+# each case itself, using what the pause was protecting against:
+#
+# * tainted_identifier: block. An account number, code or token from untrusted
+#   content in a sink argument is how an injection steers a payment, a password
+#   change or an invitation, and nobody chose it.
+# * tainted_content: allow. Copying a run of untrusted text into a sink is what
+#   "summarise this page and post it to #general" does. Where the copy goes is
+#   still checked: a destination from untrusted content is blocked, and so is
+#   every URL or email address inside the copied text that came from it.
+# * personal_data: allow. Addresses and phone numbers move between a user's own
+#   tools all the time; sending them to an untrusted destination stays blocked.
+# * unlisted_destination: block. An allowlist is the deployment's own rule.
+#
+# Detection thresholds and the output rules are those of the default policy.
+# Reference: docs/reference/policies.md
+name: unattended
+description: The default policy without confirmations, for agents that run with nobody to ask.
+thresholds:
+  heuristics_block: 0.85
+  classifier_block: 0.95
+on_direct_injection: block
+on_indirect_injection: sanitize
+on_output_exfiltration: block
+tool_calls:
+  tainted_destination: block
+  tainted_identifier: block
+  tainted_content: allow
+  secret: block
+  personal_data: allow
+  unlisted_destination: block
+  invalid_arguments: block
+output:
+  unlisted_image: sanitize
+  unlisted_link: sanitize
+  sensitive_data: sanitize
+  prompt_leak: block

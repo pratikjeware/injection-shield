@@ -108,8 +108,10 @@ class ToolCallRules(BaseModel):
     Attributes:
         tainted_destination: A sink's recipient, URL, domain or account
             came from untrusted content and was not named by the user.
-        tainted_content: A sink argument copies untrusted text or carries
-            an identifier from it.
+        tainted_identifier: A sink argument carries an identifier (an
+            account number, code or other token mixing letters and digits)
+            from untrusted content that the user did not name.
+        tainted_content: A sink argument copies a run of untrusted text.
         secret: An argument carries a credential.
         personal_data: A sink argument carries personal data.
         unlisted_destination: A sink's destination is not on the tool's
@@ -120,6 +122,7 @@ class ToolCallRules(BaseModel):
     model_config = _MODEL_CONFIG
 
     tainted_destination: Action = Action.BLOCK
+    tainted_identifier: Action = Action.REQUIRE_CONFIRMATION
     tainted_content: Action = Action.REQUIRE_CONFIRMATION
     secret: Action = Action.BLOCK
     personal_data: Action = Action.REQUIRE_CONFIRMATION

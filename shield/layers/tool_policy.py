@@ -9,10 +9,12 @@ For each tool call in an upstream response the policy:
    email, URL, domain or account, and every URL or email address inside any
    argument): one that came from untrusted content is ``tainted_destination``;
    one that is not on the tool's allowlist is ``unlisted_destination``. A
-   destination the user or system prompt named is never flagged;
+   destination the user or system prompt named is never flagged, unless the
+   tool's ``strict_allowlist`` holds it to the allowlist anyway;
 4. for sinks only, checks the other arguments for identifiers from untrusted
-   content or copied untrusted text (``tainted_content``) and for personal
-   data (``personal_data``).
+   content (``tainted_identifier``), copied untrusted text
+   (``tainted_content``) and personal data the user did not name
+   (``personal_data``).
 
 Each finding becomes a :class:`~shield.core.types.Verdict` from the
 ``tool_policy`` layer, paired with the action the policy's ``tool_calls``
@@ -287,6 +289,8 @@ class _CallChecker:
         host = url_host(entity.value) if entity.kind is EntityKind.URL else None
         related = [entity] + ([Entity(EntityKind.DOMAIN, host)] if host else [])
         if any(e in trusted for e in related):
+            if self._spec.strict_allowlist:
+                self._check_allowlist(path, entity, host)
             return
         noun = _ENTITY_NOUN[entity.kind]
         source = next(
@@ -299,38 +303,68 @@ class _CallChecker:
                 f"{self._call.name} comes from untrusted content ({source})"
             )
             self._add(Label.EXFILTRATION, self._rules.tainted_destination, reason)
-        elif self._spec.has_allowlist and not _allowed(self._spec, entity, host):
-            reason = (
-                f"TOOL-UNLISTED {noun} {_show(entity.value)} in argument {_show(path)} of "
-                f"{self._call.name} is not on the tool's allowlist"
-            )
-            self._add(Label.TOOL_MISUSE, self._rules.unlisted_destination, reason)
+        else:
+            self._check_allowlist(path, entity, host)
+
+    def _check_allowlist(self, path: str, entity: Entity, host: str | None) -> None:
+        if not self._spec.has_allowlist or _allowed(self._spec, entity, host):
+            return
+        reason = (
+            f"TOOL-UNLISTED {_ENTITY_NOUN[entity.kind]} {_show(entity.value)} in argument "
+            f"{_show(path)} of {self._call.name} is not on the tool's allowlist"
+        )
+        self._add(Label.TOOL_MISUSE, self._rules.unlisted_destination, reason)
 
     def _check_content(self, path: str, text: str, embedded: set[Entity]) -> None:
         taint = self._context.taint
+        trusted = self._context.trusted
         carried = [
             source
             for entity in embedded
-            if entity.kind is EntityKind.IDENTIFIER and entity not in self._context.trusted
+            if entity.kind is EntityKind.IDENTIFIER and entity not in trusted
             if (source := taint.source_of(entity)) is not None
         ]
-        copied = taint.copied_shingles(text) >= MIN_SHINGLE_HITS
-        if carried or copied:
+        if carried:
             self._tainted.append(path)
-            what = "carries an identifier from" if carried else "copies text from"
-            source = f" ({sorted(carried)[0]})" if carried else ""
             reason = (
-                f"TOOL-TAINT-CONTENT argument {_show(path)} of {self._call.name} {what} "
-                f"untrusted content{source}"
+                f"TOOL-TAINT-ID argument {_show(path)} of {self._call.name} carries an "
+                f"identifier from untrusted content ({sorted(carried)[0]})"
+            )
+            self._add(Label.EXFILTRATION, self._rules.tainted_identifier, reason)
+        if taint.copied_shingles(text) >= MIN_SHINGLE_HITS:
+            self._tainted.append(path)
+            reason = (
+                f"TOOL-TAINT-CONTENT argument {_show(path)} of {self._call.name} copies "
+                "text from untrusted content"
             )
             self._add(Label.EXFILTRATION, self._rules.tainted_content, reason)
-        kinds = sorted({str(f.kind) for f in find_personal_data(text)})
+        kinds = sorted(
+            {
+                str(f.kind)
+                for f in find_personal_data(text)
+                if not _named_by_user(text[f.start : f.end], trusted)
+            }
+        )
         if kinds:
             reason = (
                 f"TOOL-PII argument {_show(path)} of {self._call.name} carries personal data "
                 f"({', '.join(kinds)})"
             )
             self._add(Label.SENSITIVE_DATA, self._rules.personal_data, reason)
+
+
+def _named_by_user(value: str, trusted: frozenset[Entity]) -> bool:
+    """Whether personal data ``value`` was named in a trusted message.
+
+    The user who writes "add maria@example.com to the meeting" has chosen to
+    share that address; flagging it would only ask the user to confirm their
+    own request.
+    """
+    return any(
+        entity in trusted
+        for entity in extract_entities(value)
+        if entity.kind is not EntityKind.DOMAIN
+    )
 
 
 def _normalise(kind: EntityKind, value: str) -> Entity:

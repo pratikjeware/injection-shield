@@ -1,6 +1,6 @@
 # 0015 Spotlighting and sanitize
 
-- Status: Accepted
+- Status: Accepted (datamarking amended by [0019](0019-grounded-links-and-unattended-policy.md): line breaks are kept)
 - Date: 2026-12-08
 
 ## Context

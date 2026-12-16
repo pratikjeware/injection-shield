@@ -90,6 +90,7 @@ nav:
       - "0016 Tool-call policy": decisions/0016-tool-call-policy.md
       - "0017 Output guard and streaming": decisions/0017-output-guard-and-streaming.md
       - "0018 Red-team evaluation method": decisions/0018-red-team-evaluation.md
+      - "0019 Grounded links and unattended policy": decisions/0019-grounded-links-and-unattended-policy.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md

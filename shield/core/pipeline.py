@@ -217,10 +217,13 @@ class Pipeline:
         return self._guard.inspect(text, self._output_context(conversation))
 
     def _output_context(self, conversation: Conversation) -> OutputContext:
+        output = self._tools.registry.output
         return OutputContext(
-            self._tools.registry.output.allowed_domains,
+            output.allowed_domains,
             conversation.trusted_domains,
             conversation.system_prompt,
+            output.links,
+            conversation.taint,
         )
 
     @property

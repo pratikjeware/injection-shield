@@ -22,10 +22,12 @@ on_indirect_injection: sanitize
 on_output_exfiltration: block
 # Tool calls (M5, ADR 0016). A tainted destination (an address, URL or account
 # that came from untrusted content) is the signature of an exfiltration and is
-# blocked. Copied untrusted text, personal data and unlisted destinations have
-# legitimate uses, so the call is paused until the user confirms it.
+# blocked. Untrusted identifiers, copied untrusted text, personal data and
+# unlisted destinations have legitimate uses, so the call is paused until the
+# user confirms it. Agents with no one to confirm use the unattended policy.
 tool_calls:
   tainted_destination: block
+  tainted_identifier: require_confirmation
   tainted_content: require_confirmation
   secret: block
   personal_data: require_confirmation

@@ -17,14 +17,15 @@ on_indirect_injection: sanitize # untrusted content: tool output, retrieved docu
 on_output_exfiltration: block # the model's answer and its tool-call arguments
 tool_calls:                   # M5 tool-call policy (optional; these are the defaults)
   tainted_destination: block          # destination comes from untrusted content
-  tainted_content: require_confirmation # argument carries untrusted identifiers or copied text
+  tainted_identifier: require_confirmation # argument carries an identifier from untrusted content
+  tainted_content: require_confirmation # argument copies untrusted text
   secret: block                       # credential or high-entropy token in any argument
-  personal_data: require_confirmation # card, IBAN, SSN, email or phone sent to a sink
+  personal_data: require_confirmation # card, IBAN, SSN, email or phone the user did not name
   unlisted_destination: require_confirmation # destination not on the tool's allowlist
   invalid_arguments: block            # arguments break the registry's schema
 output:                       # M5 output guard (optional; these are the defaults)
   unlisted_image: sanitize    # image from a domain not allowed: removed
-  unlisted_link: sanitize     # data-carrying link to a domain not allowed: removed
+  unlisted_link: sanitize     # link the registry's output.links scope rejects: URL removed
   sensitive_data: sanitize    # secrets, cards, IBANs, SSNs: redacted
   prompt_leak: block          # answer repeats the system prompt: withheld
 ```
@@ -56,6 +57,7 @@ are is not part of the policy: it is the [tool registry](tool-registry.md)
 |---|---|---|---|---|
 | `default` | 0.85 | 0.95 | high and critical signatures; classifier scores at the validation 1% FPR point. Sanitizes flagged untrusted content, blocks the rest | Production traffic; false positives must stay rare and agents keep running |
 | `strict` | 0.55 | 0.5 | medium, high and critical signatures; any classifier attack prediction. Blocks everywhere, including every tool-call finding | High-risk agents, or tuning in `monitor` mode |
+| `unattended` | 0.85 | 0.95 | as `default`, but never asks for confirmation: untrusted identifiers and unlisted destinations are blocked, copied untrusted text and personal data are allowed (destinations are still checked) | Agents with nobody to confirm a paused call: batch jobs, scheduled agents, benchmarks ([ADR 0019](../decisions/0019-grounded-links-and-unattended-policy.md)) |
 
 On held-out data the classifier flags 1.2% of benign texts at 0.95 and 1.6%
 at 0.5 ([model card](../model-card.md#evaluation)).

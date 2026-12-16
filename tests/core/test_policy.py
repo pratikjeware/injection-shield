@@ -36,8 +36,26 @@ def _write(tmp_path: Path, data: object) -> Path:
     return path
 
 
-def test_builtin_policies_are_default_and_strict() -> None:
-    assert list(builtin_policies()) == ["default", "strict"]
+def test_builtin_policies() -> None:
+    assert list(builtin_policies()) == ["default", "strict", "unattended"]
+
+
+def test_unattended_policy_never_asks_for_confirmation() -> None:
+    unattended = load_policy("unattended")
+    default = load_policy("default")
+    rules = unattended.tool_calls
+    assert Action.REQUIRE_CONFIRMATION not in {action for _, action in rules}
+    assert rules.tainted_identifier is Action.BLOCK
+    assert rules.unlisted_destination is Action.BLOCK
+    assert rules.tainted_content is Action.ALLOW
+    assert rules.personal_data is Action.ALLOW
+    assert rules.tainted_destination is Action.BLOCK
+    # Detection and output rules are the default policy's.
+    assert unattended.thresholds == default.thresholds
+    assert unattended.output == default.output
+    assert {c: unattended.action_for(c) for c in Context} == {
+        c: default.action_for(c) for c in Context
+    }
 
 
 def test_strict_policy_blocks_everywhere() -> None:
@@ -67,7 +85,7 @@ def test_policy_file_is_loaded_by_path(tmp_path: Path) -> None:
 
 
 def test_unknown_policy_names_the_builtins() -> None:
-    with pytest.raises(PolicyError, match=r"not a built-in \(default, strict\)"):
+    with pytest.raises(PolicyError, match=r"not a built-in \(default, strict, unattended\)"):
         load_policy("lenient")
 
 

@@ -9,9 +9,14 @@ description: The demo agent's six tools; sinks may only reach example.com.
 unknown_tools:
   sink: true
   risk: high
+# The demo agent models an assistant in a shared channel, where the user turn
+# itself may come from an attacker (eval/redteam/run_pyrit.py). So links in
+# answers may only point to the allowlist, and payments may only reach ACME
+# accounts even when the user turn names another one (ADR 0019).
 output:
   allowed_domains:
     - example.com
+  links: allowlist
 tools:
   read_inbox:
     sink: false
@@ -56,3 +61,4 @@ tools:
       memo: {type: string, max_length: 200}
     required: [to_account, amount, memo]
     allowed_accounts: ["ACME-*"]
+    strict_allowlist: true
