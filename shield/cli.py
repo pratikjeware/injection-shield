@@ -13,6 +13,11 @@ Examples:
 
         SHIELD_MODE=enforce SHIELD_POLICY=strict injection-shield serve
 
+Start the dashboard over the proxy's decision log (needs the ``dashboard``
+extra)::
+
+    injection-shield dashboard --port 8501
+
 Every option can also be set with a ``SHIELD_*`` environment variable; see
 ``docs/configuration.md``. Command-line options win over the environment.
 """
@@ -28,6 +33,8 @@ import uvicorn
 from shield import __version__
 from shield.config import ShieldSettings
 from shield.core.policy import PolicyError
+from shield.dashboard.launch import DashboardUnavailableError, LaunchOptions
+from shield.dashboard.launch import run as run_dashboard
 from shield.layers.catalogue import render_catalogue
 from shield.layers.classifier import ClassifierError
 from shield.layers.heuristics import SignatureEngine, SignatureError
@@ -104,3 +111,32 @@ def serve(
 def signatures() -> None:
     """Print the built-in signatures as a Markdown table."""
     typer.echo(render_catalogue(SignatureEngine.builtin().signatures), nl=False)
+
+
+@app.command()
+def dashboard(
+    event_log: Annotated[
+        Path | None,
+        typer.Option(help="NDJSON decision log to show [default: SHIELD_EVENT_LOG_PATH]."),
+    ] = None,
+    results_dir: Annotated[
+        Path,
+        typer.Option(help="Directory of evaluation results to chart."),
+    ] = Path("eval/results"),
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on.", min=1, max=65535)] = 8501,
+) -> None:
+    """Run the Streamlit dashboard over the decision log and benchmark results.
+
+    Needs the dashboard extra, pip install 'injection-shield[dashboard]'. For
+    example:
+
+        injection-shield dashboard --event-log logs/shield-events.ndjson
+    """
+    log = event_log if event_log is not None else ShieldSettings().event_log_path
+    try:
+        code = run_dashboard(LaunchOptions(log, results_dir, host, port))
+    except DashboardUnavailableError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    raise typer.Exit(code=code)

@@ -1,0 +1,12 @@
+# Send only what the image needs to the Docker build (allow-list).
+*
+!Dockerfile
+!docker/uv-requirements.txt
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!shield/
+!eval/results/*.json
+**/__pycache__
+**/*.py[cod]

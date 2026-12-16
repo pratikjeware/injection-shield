@@ -142,9 +142,14 @@ class GuardEvent(BaseModel):
         latency_ms: Time the shield itself added, excluding the upstream.
     """
 
-    model_config = _MODEL_CONFIG
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", validate_by_name=True, validate_by_alias=True
+    )
 
-    timestamp: datetime = Field(serialization_alias="@timestamp")
+    # Written and read as ``@timestamp`` (README section 7); code builds
+    # events with the field name, so the dashboard parses the log with this
+    # same model.
+    timestamp: datetime = Field(alias="@timestamp")
     event: EventHeader
     request_id: str
     session_id: str | None
@@ -155,6 +160,31 @@ class GuardEvent(BaseModel):
     tool_calls: tuple[ToolCallInfo, ...] = ()
     policy: str | None = None
     latency_ms: float = Field(ge=0.0)
+
+    @classmethod
+    def from_ndjson(cls, line: str) -> GuardEvent:
+        """Parse one NDJSON line written by :meth:`to_ndjson`.
+
+        Args:
+            line: One JSON object, with or without a trailing newline.
+
+        Returns:
+            The event.
+
+        Raises:
+            pydantic.ValidationError: If the line is not valid JSON or does
+                not match the schema.
+
+        Example:
+            >>> line = '{"@timestamp": "2026-12-06T11:02:11Z", "event": {"stage": "request",'
+            >>> line += ' "action": "allow"}, "request_id": "r", "session_id": null,'
+            >>> line += ' "mode": "monitor", "model": "m", "message": {"index": 0, "role": "user",'
+            >>> line += ' "provenance": "trusted", "source": null, "sha256": "0", "length": 0},'
+            >>> line += ' "latency_ms": 1.0}'
+            >>> GuardEvent.from_ndjson(line).event.action
+            <Action.ALLOW: 'allow'>
+        """
+        return cls.model_validate_json(line)
 
     def to_ndjson(self) -> str:
         """Serialise the event as one JSON line, without a trailing newline.

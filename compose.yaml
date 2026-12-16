@@ -1,0 +1,67 @@
+# `docker compose up --build` starts the proxy and the dashboard (ADR 0020).
+#
+#   proxy      http://127.0.0.1:8080/v1   OpenAI-compatible, in front of Ollama
+#   dashboard  http://127.0.0.1:8501      decisions, rules, sessions, benchmarks
+#
+# Both publish on the host's loopback only. Settings come from SHIELD_*
+# variables in your shell or in a .env file next to this file; see
+# docs/installation.md#docker and docs/configuration.md. Add
+# compose.classifier.yaml to run the ML classifier.
+name: injection-shield
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  proxy:
+    <<: *hardening
+    build: .
+    image: injection-shield:local
+    command: ["serve"]
+    environment:
+      # Ollama on the host. Docker Desktop and Colima resolve
+      # host.docker.internal to the host; on Linux the extra_hosts entry
+      # below maps it to the Docker bridge, so Ollama must listen there.
+      SHIELD_UPSTREAM_BASE_URL: ${SHIELD_UPSTREAM_BASE_URL:-http://host.docker.internal:11434/v1}
+      SHIELD_MODE: ${SHIELD_MODE:-monitor}
+      SHIELD_POLICY: ${SHIELD_POLICY:-default}
+      SHIELD_TOOL_REGISTRY: ${SHIELD_TOOL_REGISTRY:-default}
+      SHIELD_SPOTLIGHT: ${SHIELD_SPOTLIGHT:-datamark}
+      SHIELD_LOG_FORMAT: ${SHIELD_LOG_FORMAT:-json}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${SHIELD_PORT:-8080}:8080"
+    volumes:
+      - shield-logs:/data/logs
+    tmpfs:
+      - /tmp
+    mem_limit: 2g
+    pids_limit: 256
+
+  dashboard:
+    <<: *hardening
+    image: injection-shield:local
+    depends_on: [proxy]
+    command:
+      - dashboard
+      - --host=0.0.0.0
+      - --event-log=/data/logs/shield-events.ndjson
+      - --results-dir=/app/eval/results
+    ports:
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-8501}:8501"
+    volumes:
+      - shield-logs:/data/logs:ro
+    tmpfs:
+      - /tmp
+      # Streamlit reads and writes ~/.streamlit; a tmpfs is created as root
+      # with mode 0700, so give it to the image's user.
+      - /home/shield:uid=10001,gid=10001,mode=0700
+    mem_limit: 1g
+    pids_limit: 256
+
+volumes:
+  shield-logs:

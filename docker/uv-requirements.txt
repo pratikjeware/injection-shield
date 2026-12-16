@@ -1,0 +1,8 @@
+# uv, used only in the image's build stage to export the locked runtime
+# dependencies and build the wheel. Pinned to the version CI uses, with the
+# hashes of its x86_64 and arm64 Linux wheels from PyPI.
+uv==0.13.13 \
+    --hash=sha256:282acd989aab172885143c209d8ecf3b5cce1d38a8756f243567853039f26dde \
+    --hash=sha256:7b692e532e5246ff64ebe32dbe02fa5e06f80ef4a24dae7a96b8da6abecf837d \
+    --hash=sha256:ce3efdfd8ad9db1fc1f4a091695b9c8ad39451d75e4e780dc41e9ef066a932f4 \
+    --hash=sha256:28571f3f3eba49401cf23bdcfd7ce5d35dd163ab091e0806b76dd4abf792cf9a

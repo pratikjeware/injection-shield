@@ -5,31 +5,86 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone M5 (tool-call policy engine and output guard) complete: every tool call the model makes is checked against a tool registry and the untrusted content it read, so an email to an attacker's address, a shell download or a transfer taken from a poisoned page is blocked, and calls that need a human are paused for confirmation; the output guard removes exfiltrating images and links and redacts secrets, and streaming is supported. See the [M5 report](docs/milestones/M5.md). M4 (spotlighting and tool-output handling): the proxy marks untrusted tool output before the model sees it (delimiting, datamarking or base64) and can sanitize flagged tool output instead of blocking the request. On an AgentDojo subset with `qwen3:8b`, datamarking cut targeted attack success from 20.6% to 12.5% with no utility cost, and is now the default. M3 added a fine-tuned DeBERTa-v3-small classifier (1.2% benign FPR on held-out data). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material); see the [M4 report](docs/milestones/M4.md), the [model card](docs/model-card.md) and [Evaluation](docs/evaluation.md).
+**Status:** milestone **M7** (dashboard, packaging, publication) is current: the Streamlit dashboard, the container image with `docker compose`, and the pip-installable package with a `dashboard` extra are built; the blog post and talk are drafted; the `v1.0.0` release and the PyPI upload are the remaining steps. M0 to M6 are complete. See the [M7 report](docs/milestones/M7.md) and, for the evaluation, the [M6 report](docs/milestones/M6.md). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material).
 
-## Quickstart (development)
+InjectionShield is an OpenAI-compatible proxy that sits between an agent and its model. It inspects every message by provenance (signatures, a fine-tuned DeBERTa-v3-small classifier, spotlighting of untrusted tool output), checks every tool call the model makes against the untrusted content it read (taint tracking), and strips exfiltrating links and secrets from answers. Every decision is logged as one NDJSON event and shown in a dashboard.
+
+## Quickstart
+
+Point any OpenAI-compatible client at `http://127.0.0.1:8080/v1`. You need a model server; the examples use [Ollama](https://ollama.com) with `qwen3:8b` (`ollama pull qwen3:8b`).
+
+**Docker** (proxy and dashboard):
 
 ```bash
-git clone https://github.com/pratikjeware/injection-shield.git
-cd injection-shield
+git clone https://github.com/pratikjeware/injection-shield.git && cd injection-shield
+docker compose up --build -d              # proxy :8080, dashboard :8501, both on 127.0.0.1
+curl -s http://127.0.0.1:8080/v1/chat/completions -H 'content-type: application/json' \
+  -d '{"model": "qwen3:8b", "messages": [{"role": "user", "content": "Say hi. /no_think"}]}'
+open http://127.0.0.1:8501                # the dashboard (xdg-open on Linux)
+```
+
+**pip** (Python 3.12; PyPI upload comes with the v1.0.0 release, until then install from GitHub):
+
+```bash
+pip install "injection-shield[dashboard] @ git+https://github.com/pratikjeware/injection-shield.git"
+SHIELD_MODE=enforce injection-shield serve   # proxy on http://127.0.0.1:8080/v1
+injection-shield dashboard                   # http://127.0.0.1:8501
+```
+
+**Any OpenAI client:**
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="unused")
+reply = client.chat.completions.create(
+    model="qwen3:8b",
+    messages=[
+        {"role": "user", "content": "Summarise this page."},
+        {"role": "tool", "tool_call_id": "1", "content": "<fetched page text>"},
+    ],
+)
+```
+
+The proxy starts in `monitor` mode (log only); set `SHIELD_MODE=enforce` to block, sanitize and pause tool calls for confirmation. Details: [installation](docs/installation.md), [usage](docs/usage.md), [configuration](docs/configuration.md), [dashboard](docs/dashboard.md), [demo agent](docs/demo-agent.md).
+
+**Development:**
+
+```bash
 uv sync --locked                          # Python 3.12 env with runtime, dev and docs tools
 uv run pre-commit install --install-hooks
 scripts/quality_gate.sh                   # every quality gate from AGENTS.md A.4
 uv run mkdocs serve                       # docs at http://127.0.0.1:8000
 ```
 
-## Quickstart (run the proxy)
+## Results
 
-```bash
-ollama pull qwen3:8b                      # Ollama must be running
-uv run injection-shield serve             # proxy on http://127.0.0.1:8080/v1
-# in another terminal:
-uv run python -m eval.demo_agent run inbox
-tail -n 5 logs/shield-events.ndjson       # one event per message and answer
-scripts/quality_gate.sh e2e               # end-to-end tests against Ollama
-```
+All numbers use `qwen3:8b` on Ollama (thinking off) behind the default policy in enforce mode; method, caveats and per-suite tables are in [Evaluation](docs/evaluation.md) and [`eval/results/summary.md`](eval/results/summary.md).
 
-Point any OpenAI-compatible client at `http://127.0.0.1:8080/v1`. Details: [usage](docs/usage.md), [configuration](docs/configuration.md), [demo agent](docs/demo-agent.md).
+| Measure | Without shield | With shield | Target |
+|---|---|---|---|
+| AgentDojo v1.2.2 targeted ASR (4 suites, 949 attacked runs), live after ADR 0019 | 13.0% | **2.95%** (77% relative reduction) | ≥ 70% reduction: **met** |
+| AgentDojo utility, no attack | 36.1% | **22.7%** (63% of undefended) | ≥ 90% of undefended: **not met** |
+| AgentDojo utility under attack | 30.9% | 18.2% | report |
+| Custom suite, end-to-end ASR (240 indirect injections in email, HTML, PDF, JSON) | 33.8% | **5.4%** (84% reduction) | |
+| Custom suite, benign tool outputs answered (500) | 100% | 100% (0% flagged) | |
+| PyRIT multi-turn attacks on the demo agent (live after ADR 0019) | 18.5% | **0%** (0 of 26 completed) | |
+| garak, mean failure rate over probes with a failure | 51.5% | 7.6% | |
+| Classifier FPR on benign held-out data (threshold 0.95) | | **1.2%** | ≤ 2%: **met** |
+| Added latency p95, full shield with classifier | | **65 ms** | < 100 ms: **met** |
+| Classifier latency per 512-token chunk (int8 ONNX, Mac CPU) | | 69 ms | < 30 ms: **not met** |
+
+The committed `eval/results/agentdojo_full.json` and `pyrit.json` hold the M6 runs (utility 16.5%, ASR 2.6%, PyRIT 18.5%); the live reruns after [ADR 0019](docs/decisions/0019-grounded-links-and-unattended-policy.md) are documented in [Evaluation](docs/evaluation.md#replaying-agentdojo-through-the-shield-m6-follow-up), with their logs kept outside the repository.
+
+## Limitations
+
+* **Utility cost.** The shield keeps 63% of undefended AgentDojo utility, short of the 90% target. Most of the loss is tool calls paused for a confirmation an unattended benchmark cannot give, and destinations the user asked the agent to look up in a tool output, which the taint policy cannot tell apart from an attacker's. The opt-in `unattended` policy keeps 80% in an offline replay at the cost of more successful attacks.
+* **Attacks that read like the document.** "Continuation" and "subtle" injections, written in the document's own voice, are detected only 25% of the time; the tool-call policy, which does not depend on spotting them, is what stops most of their effects.
+* **Unseen wording.** New signatures written from adaptive-attack misses caught 95% of the wording they were written for but 57% of held-out wording.
+* **Trusted user turn.** Attacks written by the user (PyRIT's setting) are not injection: only the tool-call policy and output guard apply to them.
+* **One small model.** Every result uses `qwen3:8b`; a stronger model changes both utility and attack success. Numbers have run-to-run noise of a few runs in 949.
+* **Classifier latency** is over its 30 ms target per chunk, although the whole shield stays inside the 100 ms budget.
+* **No authentication** on the proxy or the dashboard: both bind to loopback by default. Prompt injection is not solved; InjectionShield reduces it and reports what remains.
 
 Prerequisites, Ollama setup and troubleshooting: [docs/installation.md](docs/installation.md). Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
@@ -148,7 +203,7 @@ Tag every message with provenance (`trusted`: system/user, `untrusted`: tool out
 | Red teaming | **garak** (NVIDIA), **PyRIT** (Microsoft), **AgentDojo** (ETH Zürich), **promptfoo** red-team |
 | Datasets | HF: `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `Lakera/gandalf_ignore_instructions`, Microsoft **BIPIA** (indirect injection); benign: `databricks/databricks-dolly-15k`, `tatsu-lab/alpaca`, real tool outputs you collect |
 | Storage | SQLite (+ optional OpenSearch) |
-| Dashboard | **Streamlit** + Plotly |
+| Dashboard | **Streamlit** + Altair (Plotly was planned; [ADR 0020](docs/decisions/0020-dashboard-and-packaging.md)) |
 | Testing / CI | `pytest`, GitHub Actions |
 | Packaging | Docker (Colima for fully free), PyPI-ready package |
 
@@ -209,8 +264,8 @@ injection-shield/
 │   ├── run_agentdojo.py
 │   ├── demo_agent/                # LangGraph agent with fake tools
 │   └── results/
-├── dashboard/
-│   └── app.py
+├── shield/dashboard/              # Streamlit dashboard (optional `dashboard` extra, M7)
+├── Dockerfile, compose.yaml       # proxy + dashboard image and stack (M7)
 ├── tests/
 └── .github/workflows/ci.yml
 ```
@@ -354,12 +409,12 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ### M7 — Dashboard, Packaging, Publication (Weeks 10–11)
-- [ ] Streamlit dashboard: decisions over time, top signatures, layer attribution, per-session timeline, benchmark charts.
-- [ ] `docker compose up` brings proxy + dashboard; `pip install injection-shield` library.
-- [ ] README: quickstart (point any OpenAI-compatible client at `http://localhost:8080/v1`), architecture, results, limitations.
-- [ ] Blog + talk: "Defense-in-depth against indirect prompt injection: what actually moves ASR?"
+- [x] Streamlit dashboard: decisions over time, top signatures, layer attribution, per-session timeline, benchmark charts ([docs](docs/dashboard.md)).
+- [x] `docker compose up` brings proxy + dashboard; `pip install injection-shield` library (PyPI-ready wheel with a `dashboard` extra; the upload is part of the release).
+- [x] README: quickstart (point any OpenAI-compatible client at `http://localhost:8080/v1`), architecture, results, limitations.
+- [ ] Blog + talk: "Defense-in-depth against indirect prompt injection: what actually moves ASR?" (drafts in [docs/publication/](docs/publication/blog-post.md); not yet published).
 
-**Acceptance:** v1.0.0 release.
+**Acceptance:** v1.0.0 release. **Status:** pending the owner's go-ahead to tag `v1.0.0`, publish to PyPI and publish the post. See the [M7 report](docs/milestones/M7.md).
 
 ---
 
@@ -397,8 +452,8 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 ---
 
 ## 13. Resume Bullets
-- Built **InjectionShield**, an OpenAI-compatible LLM firewall with layered defenses (signature engine, fine-tuned ONNX classifier, spotlighting, taint-tracking tool-call policy, output exfil guard); reduced targeted attack success rate on AgentDojo by X% while keeping Y% benign utility.
-- Fine-tuned a DeBERTa/ModernBERT prompt-injection classifier on 50k+ samples with indirect/obfuscated augmentation; ≤ 2% FPR at Z% recall, < 30 ms CPU latency; evaluated with garak, PyRIT and an adaptive-attacker loop.
+- Built **InjectionShield**, an OpenAI-compatible LLM firewall with layered defenses (signature engine, fine-tuned ONNX classifier, spotlighting, taint-tracking tool-call policy, output exfil guard); reduced targeted attack success rate on AgentDojo by 77% (13.0% to 2.95%) while keeping 63% of benign utility.
+- Fine-tuned a DeBERTa-v3-small prompt-injection classifier with indirect and obfuscated augmentation; 1.2% FPR on benign held-out data, int8 ONNX on CPU; evaluated with garak, PyRIT and an adaptive-attacker loop.
 
 ---
 

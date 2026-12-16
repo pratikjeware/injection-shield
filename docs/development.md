@@ -29,6 +29,7 @@ injection-shield/
 │   ├── policies/           # built-in YAML policies (package data)
 │   ├── proxy/              # FastAPI app, provenance, request schema, upstream client
 │   ├── telemetry/          # NDJSON event log and diagnostic logging
+│   ├── dashboard/          # Streamlit dashboard: log reader, results reader, charts, page
 │   ├── config.py           # typed settings (SHIELD_* env vars)
 │   └── cli.py              # `injection-shield` command
 ├── eval/demo_agent/        # LangGraph demo agent with fake tools (not shipped)
@@ -47,6 +48,8 @@ injection-shield/
 │   └── e2e/                # real-Ollama tests, deselected by default
 ├── docs/                   # this site (MkDocs Material)
 │   └── decisions/          # Architecture Decision Records
+├── Dockerfile, compose.yaml # container image and the proxy + dashboard stack
+├── docker/                 # pinned build tools for the image
 ├── scripts/quality_gate.sh # every quality gate, used by CI and locally
 ├── .github/workflows/ci.yml
 ├── .pre-commit-config.yaml

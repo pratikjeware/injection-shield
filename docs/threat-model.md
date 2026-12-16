@@ -84,7 +84,11 @@ flowchart LR
 | STRIDE | Threat | Mitigation (milestone) |
 |---|---|---|
 | **Spoofing** | Client marks attacker-controlled content as trusted to skip L2 | `Message` rejects `role=tool` with `provenance=trusted`; clients may only downgrade provenance (M0, enforced in core types) |
-| **Tampering** | Attacker edits policy, signatures or model files | Files are read-only in the container; model loaded only from ONNX or safetensors, never pickle; checksums recorded in the model card (M3, M7) |
+| **Tampering** | Attacker edits policy, signatures or model files | Files are read-only in the container (read-only root filesystem, classifier bundle mounted read-only, built in M7); model loaded only from ONNX or safetensors, never pickle; checksums recorded in the model card (M3) |
+| **Spoofing / information disclosure** | Someone on the network opens the dashboard and reads the decision log (session IDs, rule hits, quoted destinations) | The dashboard has no login, so it binds to `127.0.0.1` by default and compose publishes it on loopback only; exposing it needs a reverse proxy with authentication ([ADR 0020](decisions/0020-dashboard-and-packaging.md), built in M7) |
+| **Tampering** | Attacker-controlled text quoted in a verdict reason (for example a recipient address) is rendered as markup in the dashboard | Reasons are shown only as table cells and chart tooltips, never as Markdown or HTML (built in M7) |
+| **Denial of service** | A huge or malformed decision log stalls the dashboard | The reader takes at most the last 64 MiB and 200,000 events, skips and counts invalid lines, and results files over 16 MiB are refused (built in M7) |
+| **Elevation of privilege** | A compromised dependency in the container gains host access | Non-root user 10001, all capabilities dropped, `no-new-privileges`, read-only root filesystem, memory and process limits, base image pinned by digest, dependencies installed from `uv.lock` with hashes (built in M7) |
 | **Tampering** | Malicious dependency or GitHub Action | Lockfile with hashes, `pip-audit`, actions pinned to commit SHAs, gitleaks (M0) |
 | **Repudiation** | A block or allow cannot be explained later | Every `Decision` that intervenes must carry a non-benign `Verdict`; NDJSON event log with request and session IDs and the policy name (M0 types; logging built in M1; policy and per-message verdicts in M2) |
 | **Information disclosure** | Attacker probes the shield to learn which rules fire | Block responses name no signature; reasons only in the operator's log (built in M2) |

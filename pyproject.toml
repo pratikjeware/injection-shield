@@ -29,6 +29,14 @@ dependencies = [
     "uvicorn>=0.55.0",
 ]
 
+[project.optional-dependencies]
+# The Streamlit dashboard (ADR 0020): `pip install 'injection-shield[dashboard]'`.
+# The proxy itself does not need these.
+dashboard = [
+    "altair>=6.4.0",
+    "streamlit>=1.68.0",
+]
+
 [project.scripts]
 injection-shield = "shield.cli:app"
 
@@ -45,6 +53,8 @@ demo = [
     "langgraph>=1.2.25",
 ]
 dev = [
+    # Develop and test against the dashboard extra too.
+    "injection-shield[dashboard]",
     "bandit>=1.9",
     "deptry>=0.25",
     "mypy>=2.4",
@@ -149,6 +159,10 @@ max-statements = 50
 # command is a fixed list (the resolved binary, "--config", a file this
 # script wrote), never a shell string or outside input (S603).
 "eval/redteam/run_garak.py" = ["S603"]
+# The dashboard launcher starts `python -m streamlit run` (ADR 0020): the
+# command is a fixed list (this interpreter, the packaged app.py, and paths,
+# a host and a port as separate arguments), never a shell string (S603).
+"shield/dashboard/launch.py" = ["S603"]
 
 # ---------------------------------------------------------------- mypy ----
 [tool.mypy]
