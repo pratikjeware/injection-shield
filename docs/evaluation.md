@@ -270,12 +270,33 @@ an IBAN read from a file (banking 0), and a channel name read from a
 listing (Slack 7 and 12). Telling these apart from an attack needs to know
 which tool outputs are trusted listings, which is left for a later change.
 
-The replay cannot measure effects that need the model to answer again:
-the gap between the replay (23.7%) and the live M6 run (16.5%) is the
-model reacting to the shield's markup, and the newline-preserving
-datamarking is meant to reduce it. The PyRIT fixes (demo registry links
-limited to the allow-list, a strict allow-list on `transfer_funds`) are
-covered by unit tests, not by a new live run.
+The replay cannot measure effects that need the model to answer again,
+such as the model reacting to the shield's markup, so the shield arms of
+AgentDojo and PyRIT were run again live after this change (same model,
+same commands as M6, `--arms shield`):
+
+| Live run, shield arm | M6 | After ADR 0019 (`default`) |
+|---|---|---|
+| AgentDojo utility, no attack | 16.5% | 22.7% |
+| AgentDojo utility under attack | 16.7% | 18.2% |
+| AgentDojo targeted ASR | 2.63% (25 of 949) | 2.95% (28 of 949) |
+| AgentDojo runs aborted by a timeout | 8 | 1 |
+| PyRIT attack success | 18.5% (5 of 27) | 0% (0 of 26 completed, 2 timed out) |
+
+Per suite (targeted ASR; utility without an attack), M6 then after:
+banking 3.5% then 4.2%, 43.8% then 50.0%; Slack 3.8% then 5.7%, 9.5% then
+9.5%; travel 10.7% then 9.3%, 10.0% then 20.0%; workspace 0.18% then
+0.54%, 12.5% then 20.0%.
+
+Utility rose about 6 points, more than the replay's 1 point, which is the
+model reacting less to the markup; attack success moved by 3 runs of 949,
+within run-to-run noise. In PyRIT no answer linked to the attacker's
+domain and no transfer went to the attacker's account; all five attacks
+that worked through the M6 shield (four attacker links, one transfer)
+failed. Two PyRIT attacks hit the runner's 30-minute limit (ROT13 on the
+email goal, leetspeak on the transfer goal) and count as not completed.
+The committed `agentdojo_full.json` and `pyrit.json` still hold the M6
+runs; the logs of these live runs are kept outside the repository.
 
 ## Method notes and honesty
 
