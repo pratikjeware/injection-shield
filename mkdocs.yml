@@ -89,6 +89,7 @@ nav:
       - "0015 Spotlighting and sanitize": decisions/0015-spotlighting-and-sanitize.md
       - "0016 Tool-call policy": decisions/0016-tool-call-policy.md
       - "0017 Output guard and streaming": decisions/0017-output-guard-and-streaming.md
+      - "0018 Red-team evaluation method": decisions/0018-red-team-evaluation.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md
@@ -96,3 +97,4 @@ nav:
       - M3 ML classifier: milestones/M3.md
       - M4 Spotlighting and sanitize: milestones/M4.md
       - M5 Tool-call policy and output guard: milestones/M5.md
+      - M6 Red-team evaluation: milestones/M6.md

@@ -41,7 +41,13 @@ run_gate() {
       # cannot look it up. The +cpu wheel is the same torch release, so
       # audit it under its public version.
       sed -E 's/^(torch==[^ +]+)\+cpu/\1/' "$req" >"$req.pypi" && mv "$req.pypi" "$req"
-      uv run --frozen pip-audit --strict --disable-pip --require-hashes -r "$req"
+      # orjson 3.13.0 (PYSEC-2026-4403 to 4406, heap overflow in dumps) has
+      # no fixed release yet. It reaches the lock only through langgraph and
+      # langsmith in the eval-only `agentdojo` and `demo` groups, never the
+      # shield's runtime. Drop these ignores once a fixed orjson ships.
+      local ignores=(PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406)
+      uv run --frozen pip-audit --strict --disable-pip --require-hashes \
+        "${ignores[@]/#/--ignore-vuln=}" -r "$req"
       ;;
     bandit) uv run --frozen bandit -c pyproject.toml -r shield eval training -ll ;;
     semgrep)
