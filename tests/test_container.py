@@ -66,6 +66,13 @@ def test_dashboard_reads_the_log_read_only() -> None:
     assert "shield-logs:/data/logs" in services["proxy"]["volumes"]
 
 
+def test_dashboard_home_is_writable_by_the_image_user() -> None:
+    # Streamlit opens ~/.streamlit at start-up; a root-owned tmpfs there
+    # makes the dashboard crash-loop.
+    tmpfs = _compose("compose.yaml")["services"]["dashboard"]["tmpfs"]
+    assert "/home/shield:uid=10001,gid=10001,mode=0700" in tmpfs
+
+
 def test_classifier_override_mounts_the_bundle_read_only() -> None:
     proxy = _compose("compose.classifier.yaml")["services"]["proxy"]
     assert proxy["environment"]["SHIELD_CLASSIFIER_DIR"] == "/models/classifier"

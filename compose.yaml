@@ -57,7 +57,9 @@ services:
       - shield-logs:/data/logs:ro
     tmpfs:
       - /tmp
-      - /home/shield
+      # Streamlit reads and writes ~/.streamlit; a tmpfs is created as root
+      # with mode 0700, so give it to the image's user.
+      - /home/shield:uid=10001,gid=10001,mode=0700
     mem_limit: 1g
     pids_limit: 256
 
