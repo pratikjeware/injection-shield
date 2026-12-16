@@ -1,0 +1,13 @@
+# Run the ML classifier in the proxy:
+#
+#   docker compose -f compose.yaml -f compose.classifier.yaml up --build
+#
+# The bundle (model.onnx, tokenizer.json, classifier.json) is mounted
+# read-only from SHIELD_CLASSIFIER_HOST_DIR, by default the directory
+# training/export_onnx.py writes. Models are never baked into the image.
+services:
+  proxy:
+    environment:
+      SHIELD_CLASSIFIER_DIR: /models/classifier
+    volumes:
+      - ${SHIELD_CLASSIFIER_HOST_DIR:-./models/classifier/onnx}:/models/classifier:ro

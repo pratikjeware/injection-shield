@@ -72,3 +72,55 @@ def test_signatures_prints_the_catalogue() -> None:
     result = runner.invoke(cli.app, ["signatures"])
     assert result.exit_code == 0
     assert "| SIG-INJ-001 | `ignore-previous-instructions` | high |" in result.output
+
+
+def test_dashboard_runs_streamlit_with_the_log_and_results(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+
+    def fake_run(cmd: list[str], *, check: bool) -> Done:
+        assert check is False
+        seen.append(cmd)
+        return Done()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    log = tmp_path / "events.ndjson"
+    result = runner.invoke(
+        cli.app, ["dashboard", "--event-log", str(log), "--results-dir", "r", "--port", "9001"]
+    )
+    assert result.exit_code == 0, result.output
+    (cmd,) = seen
+    assert cmd[1:4] == ["-m", "streamlit", "run"]
+    assert cmd[cmd.index("--server.port") + 1] == "9001"
+    assert cmd[cmd.index("--browser.gatherUsageStats") + 1] == "false"
+    assert cmd[-4:] == ["--event-log", str(log), "--results-dir", "r"]
+
+
+def test_dashboard_defaults_to_the_proxys_event_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+
+    class Failed:
+        returncode = 3
+
+    def fake_run(cmd: list[str], *, check: bool) -> Failed:
+        seen.append(cmd)
+        return Failed()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    monkeypatch.setenv("SHIELD_EVENT_LOG_PATH", "custom/log.ndjson")
+    result = runner.invoke(cli.app, ["dashboard"])
+    assert result.exit_code == 3
+    assert seen[0][-3] == "custom/log.ndjson"
+
+
+def test_dashboard_without_streamlit_says_which_extra_to_install(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("importlib.util.find_spec", lambda _: None)
+    result = runner.invoke(cli.app, ["dashboard"])
+    assert result.exit_code == 2
+    assert "injection-shield[dashboard]" in result.output
