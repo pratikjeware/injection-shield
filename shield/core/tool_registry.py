@@ -12,11 +12,13 @@ tool-call policy (``shield/layers/tool_policy.py``):
   ``account``, ``command`` or ``text``). Arguments not listed are refused
   when a schema is given.
 * ``allowed_recipients``, ``allowed_domains``, ``allowed_accounts``:
-  allowlists for the tool's destinations.
+  allowlists for the tool's destinations. A destination the user named is
+  exempt from them unless ``strict_allowlist`` is set.
 
-``unknown_tools`` says how a tool the registry does not list is treated, and
+``unknown_tools`` says how a tool the registry does not list is treated.
 ``output.allowed_domains`` lists the domains the model's answer may link or
-point images to. The built-in registries live in ``shield/registries``;
+point images to, and ``output.links`` how far links to other domains are
+trusted (:class:`LinkScope`). The built-in registries live in ``shield/registries``;
 ``SHIELD_TOOL_REGISTRY`` selects one by name or points at a file. ADR 0016
 records the design and ``docs/reference/tool-registry.md`` the format.
 
@@ -85,6 +87,25 @@ DESTINATION_FORMATS = frozenset(
 """Formats whose value is a destination: where the tool sends something."""
 
 
+class LinkScope(StrEnum):
+    """Which links to unlisted domains the output guard lets through.
+
+    * ``data``: every link except one that carries a query string or
+      fragment (M5 behaviour, ADR 0017).
+    * ``grounded``: a link whose host is named in a trusted message, or that
+      appears verbatim in the conversation's untrusted content (the model is
+      quoting a source). A link the model built, decoded or invented is
+      removed, with or without a query string (ADR 0019).
+    * ``allowlist``: only ``allowed_domains``. Hosts named in trusted messages
+      do not count, for agents whose user turn is itself untrusted (a shared
+      channel anyone can write in). Applies to images too.
+    """
+
+    DATA = "data"
+    GROUNDED = "grounded"
+    ALLOWLIST = "allowlist"
+
+
 class ArgSpec(BaseModel):
     """Schema of one tool argument.
 
@@ -128,6 +149,11 @@ class ToolSpec(BaseModel):
             email destinations; empty means no domain allowlist.
         allowed_accounts: Glob patterns for account destinations; empty
             means no account allowlist.
+        strict_allowlist: Apply the allowlists to destinations the user or
+            system prompt named too. By default a destination named in a
+            trusted message is never flagged; set this for tools whose user
+            turn may come from an attacker, such as payments from a shared
+            channel (ADR 0019).
     """
 
     model_config = _MODEL_CONFIG
@@ -139,6 +165,7 @@ class ToolSpec(BaseModel):
     allowed_recipients: tuple[str, ...] = ()
     allowed_domains: tuple[str, ...] = ()
     allowed_accounts: tuple[str, ...] = ()
+    strict_allowlist: bool = False
 
     @model_validator(mode="after")
     def _required_are_declared(self) -> Self:
@@ -172,12 +199,14 @@ class OutputSettings(BaseModel):
 
     Attributes:
         allowed_domains: Domains (subdomains included) that images and links
-            may point to, in addition to domains named in trusted messages.
+            may always point to.
+        links: Which links to other domains pass (:class:`LinkScope`).
     """
 
     model_config = _MODEL_CONFIG
 
     allowed_domains: tuple[str, ...] = ()
+    links: LinkScope = LinkScope.GROUNDED
 
 
 class ToolRegistry(BaseModel):
@@ -268,6 +297,7 @@ __all__ = [
     "ArgFormat",
     "ArgSpec",
     "ArgType",
+    "LinkScope",
     "OutputSettings",
     "RegistryError",
     "Risk",

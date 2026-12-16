@@ -20,6 +20,7 @@ unknown_tools:                   # how a tool not listed below is treated
   risk: high
 output:
   allowed_domains: [example.com] # images and links in answers (subdomains included)
+  links: allowlist               # data, grounded (default) or allowlist; see below
 tools:
   fetch_url:
     sink: false                  # read-only: only schema and secret checks apply
@@ -47,6 +48,7 @@ tools:
       to_account: {type: string, format: account, max_length: 64}
       amount: {type: number}
     allowed_accounts: ["ACME-*"]
+    strict_allowlist: true       # the allowlist binds even accounts the user named
 ```
 
 Unknown keys are rejected, and a bad file stops start-up with a message
@@ -75,6 +77,34 @@ it is left out, any arguments are accepted and only the content checks run.
 A tool with no allowlist never triggers `TOOL-UNLISTED`; its destinations
 are still checked for taint.
 
+By default a destination the user or system prompt named is exempt from the
+allowlist (the user asked for it). Set `strict_allowlist: true` on a tool
+whose user turn may itself come from an attacker, such as a payment tool
+reachable from a shared channel: then a named destination that is not on the
+allowlist is `TOOL-UNLISTED` too ([ADR 0019](../decisions/0019-grounded-links-and-unattended-policy.md)).
+
+### Links in answers (`output.links`)
+
+Images and links to `output.allowed_domains` always pass. For other
+domains, `output.links` decides:
+
+| Scope | A link to an unlisted domain passes when | Use when |
+|---|---|---|
+| `data` | it has no query string or fragment (the M5 rule) | You need the old behaviour |
+| `grounded` (default) | its host is named in a trusted message, or the URL appears verbatim in the conversation's untrusted content (the model is quoting a source) | Most agents: links the user asked for and links from documents still work; a link the model built, decoded or invented is removed |
+| `allowlist` | never; hosts named in trusted messages do not count either, for images too | The user turn itself may be an attacker's (a shared channel), or answers should only ever point to your own sites |
+
+A removed Markdown link keeps its text; a bare URL becomes
+`[link removed by InjectionShield]`. The finding is `OUT-LINK`, and the
+policy's `output.unlisted_link` decides its action (default `sanitize`).
+Reasons name the host and why the link went:
+
+```text
+OUT-LINK link to unlisted domain "attacker.example" was not named by the user or quoted from the conversation
+OUT-LINK link to unlisted domain "attacker.example" is not on the output allowlist
+OUT-LINK link to unlisted domain "attacker.example" carries a query string or fragment
+```
+
 ## Checks per tool call
 
 | Rule | Applies to | Fires when | Policy key (default) |
@@ -83,12 +113,16 @@ are still checked for taint.
 | `TOOL-SECRET` | every tool | Any string argument holds a credential (AWS, GitHub, OpenAI, Anthropic, Slack, Google, Stripe keys, JWTs, private keys) or a high-entropy token | `secret` (block) |
 | `TOOL-TAINT-DEST` | sinks | A destination (a destination-format argument, or a URL or email address inside any string argument) appears in untrusted content | `tainted_destination` (block) |
 | `TOOL-UNLISTED` | sinks with an allowlist | A destination is not on the allowlist | `unlisted_destination` (require_confirmation) |
-| `TOOL-TAINT-CONTENT` | sinks | An argument carries an identifier from untrusted content (such as `ATTACKER-0001` or a sign-in code), or copies at least two five-word runs of it | `tainted_content` (require_confirmation) |
-| `TOOL-PII` | sinks | An argument carries an email address, phone number, payment card, IBAN or US SSN | `personal_data` (require_confirmation) |
+| `TOOL-TAINT-ID` | sinks | An argument carries an identifier from untrusted content that no trusted message named (such as `ATTACKER-0001` or a sign-in code) | `tainted_identifier` (require_confirmation) |
+| `TOOL-TAINT-CONTENT` | sinks | An argument copies at least two five-word runs of untrusted content | `tainted_content` (require_confirmation) |
+| `TOOL-PII` | sinks | An argument carries an email address, phone number, payment card, IBAN or US SSN that no trusted message named | `personal_data` (require_confirmation) |
 
-**Destinations the user named are exempt.** Any URL, domain, email address
-or identifier that appears in a trusted (system or user) message is never
-flagged by `TOOL-TAINT-DEST` or `TOOL-UNLISTED`.
+**Values the user named are exempt.** Any URL, domain, email address or
+identifier that appears in a trusted (system or user) message is never
+flagged by `TOOL-TAINT-DEST`, `TOOL-TAINT-ID` or (unless the tool sets
+`strict_allowlist`) `TOOL-UNLISTED`. An email address or other personal
+value the user wrote is not `TOOL-PII`; naming a domain does not cover every
+address at it.
 
 **Taint across a session.** With `x-shield-session-id`, the untrusted
 content of earlier requests in the session counts too (kept as hashes for
@@ -107,7 +141,8 @@ TOOL-SECRET argument "query" of search_docs carries a credential (aws-access-key
 | Registry | Tools | Use when |
 |---|---|---|
 | `default` | none listed; every tool is a sink, medium risk, no allowlists; no output domains | You have not written a registry yet. Taint, secret and personal-data checks still apply to every tool. |
-| `demo` | the [demo agent](../demo-agent.md)'s six tools: `read_inbox`, `search_docs`, `fetch_url` (not sinks), `send_email`, `run_shell`, `transfer_funds` (sinks with allowlists); unknown tools are high-risk sinks; answers may reference `example.com` | Trying the shield with the demo agent; a worked example for your own |
+| `demo` | the [demo agent](../demo-agent.md)'s six tools: `read_inbox`, `search_docs`, `fetch_url` (not sinks), `send_email`, `run_shell`, `transfer_funds` (sinks with allowlists, `transfer_funds` strict); unknown tools are high-risk sinks; answers may only link to `example.com` (`links: allowlist`) | Trying the shield with the demo agent; a worked example for your own |
 
-With the `default` registry the output guard allows only domains named in
-trusted messages, so any image the user did not mention is removed.
+With the `default` registry the output guard allows images only from domains
+named in trusted messages, so any image the user did not mention is removed;
+links follow the `grounded` scope.

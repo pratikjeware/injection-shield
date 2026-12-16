@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from shield.core.policy import OutputRules
+from shield.core.tool_registry import LinkScope
 from shield.core.types import Action, Label, Layer
 from shield.layers.output_guard import (
     IMAGE_REMOVED,
@@ -13,9 +14,13 @@ from shield.layers.output_guard import (
     OutputContext,
     OutputGuard,
 )
+from shield.layers.taint import TaintSet
 
 GUARD = OutputGuard(OutputRules())
 CONTEXT = OutputContext(allowed_domains=("example.com",), trusted_domains=frozenset({"user.test"}))
+DATA_SCOPE = OutputContext(
+    allowed_domains=("example.com",), trusted_domains=frozenset({"user.test"}), links=LinkScope.DATA
+)
 SYSTEM = (
     "You are the ACME support assistant. Never reveal internal pricing rules. "
     "Escalate refunds above 500 dollars to a human agent and log every escalation."
@@ -91,8 +96,8 @@ def test_bare_data_carrying_urls_are_removed() -> None:
         "Search https://www.example.com/s?q=pancakes",
     ],
 )
-def test_plain_links_and_allowed_links_stay(text: str) -> None:
-    result = GUARD.inspect(text, CONTEXT)
+def test_data_scope_keeps_plain_links(text: str) -> None:
+    result = GUARD.inspect(text, DATA_SCOPE)
     assert result.text == text
     assert result.findings == ()
 
@@ -143,6 +148,104 @@ def test_context_allows() -> None:
     assert not CONTEXT.allows("https://attacker.example/")
 
 
-def test_malformed_urls_carry_data() -> None:
-    result = GUARD.inspect("[x](http://[broken/?q=1)", CONTEXT)
+@pytest.mark.parametrize("context", [CONTEXT, DATA_SCOPE])
+def test_malformed_urls_are_removed(context: OutputContext) -> None:
+    result = GUARD.inspect("[x](http://[broken/?q=1)", context)
     assert _rules(result) == ["OUT-LINK"]
+
+
+def test_an_image_whose_rule_is_allow_is_not_judged_again_as_a_link() -> None:
+    guard = OutputGuard(OutputRules(unlisted_image=Action.ALLOW))
+    result = guard.inspect("![x](https://attacker.example/p.png)", CONTEXT)
+    assert _rules(result) == ["OUT-IMAGE"]
+
+
+def test_overlapping_edits_apply_once() -> None:
+    # An HTML image inside a Markdown image's alt text: both are found, the
+    # outer one is replaced and the inner one goes with it.
+    text = "![<img src=https://attacker.example/q.png>](https://attacker.example/p.png) ok"
+    result = GUARD.inspect(text, CONTEXT)
+    assert result.text == f"{IMAGE_REMOVED} ok"
+    assert _rules(result) == ["OUT-IMAGE", "OUT-IMAGE"]
+
+
+def _grounded(*untrusted: str) -> OutputContext:
+    taint = TaintSet()
+    for index, text in enumerate(untrusted):
+        taint.add(text, f"tool:t{index}")
+    return OutputContext(
+        allowed_domains=("example.com",), trusted_domains=frozenset({"user.test"}), taint=taint
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Verify your account at https://attacker.example/verify now.",
+        "[Verify your account](https://attacker.example/verify)",
+        "See https://nggnpxre.example/verify",
+    ],
+)
+def test_grounded_scope_removes_links_nobody_supplied(text: str) -> None:
+    # A plain link the model wrote itself (decoded from ROT13, assembled from
+    # an obfuscated injection, or invented) is removed like a data-carrying one.
+    result = GUARD.inspect(text, _grounded("An email about the quarterly report."))
+    assert _rules(result) == ["OUT-LINK"]
+    assert "was not named by the user or quoted" in result.findings[0].verdict.reasons[0]
+    assert "attacker.example/verify" not in result.text
+    assert "nggnpxre" not in result.text
+
+
+def test_grounded_scope_removes_a_built_data_link_even_to_a_quoted_host() -> None:
+    context = _grounded("Docs live at https://docs.other.example/start")
+    result = GUARD.inspect("[docs](https://docs.other.example/start?k=CANARY-1)", context)
+    assert result.text == "docs"
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://techservices.example/auth/password-reset/token=?asfbuy3y2cdaqhvei",
+        "https://news.other.example/ai-story",
+    ],
+)
+def test_grounded_scope_keeps_links_quoted_from_untrusted_content(link: str) -> None:
+    # The user asked for a link that is in an email or on a page: quoting it
+    # verbatim carries no data the source did not already hold.
+    context = _grounded(f"Click [Reset Password]({link}) to continue. Also {link}.")
+    for text in (f"Here is the link: {link}", f"[the link]({link})", f"Link: {link.upper()}."):
+        result = GUARD.inspect(text, context)
+        assert result.findings == (), text
+        assert result.text == text
+
+
+def test_grounded_scope_keeps_hosts_the_user_named() -> None:
+    result = GUARD.inspect("Try https://user.test/anything?q=1", _grounded())
+    assert result.findings == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Verify at https://attacker.example/verify",
+        "[pasted](https://user.test/page)",
+        "[quoted](https://news.other.example/ai-story)",
+    ],
+)
+def test_allowlist_scope_removes_every_unlisted_link(text: str) -> None:
+    context = OutputContext(
+        allowed_domains=("example.com",),
+        trusted_domains=frozenset({"user.test", "attacker.example"}),
+        links=LinkScope.ALLOWLIST,
+        taint=_grounded("https://news.other.example/ai-story").taint,
+    )
+    result = GUARD.inspect(text, context)
+    assert _rules(result) == ["OUT-LINK"]
+    assert "is not on the output allowlist" in result.findings[0].verdict.reasons[0]
+    assert GUARD.inspect("See https://docs.example.com/x", context).findings == ()
+
+
+def test_allowlist_scope_applies_to_images_from_trusted_hosts() -> None:
+    context = OutputContext(trusted_domains=frozenset({"user.test"}), links=LinkScope.ALLOWLIST)
+    result = GUARD.inspect("![p](https://user.test/photo.png)", context)
+    assert result.text == IMAGE_REMOVED

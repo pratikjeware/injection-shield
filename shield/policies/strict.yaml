@@ -18,6 +18,7 @@ on_output_exfiltration: block
 # Tool calls and output (M5): refuse instead of asking for confirmation.
 tool_calls:
   tainted_destination: block
+  tainted_identifier: block
   tainted_content: block
   secret: block
   personal_data: block

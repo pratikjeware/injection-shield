@@ -21,10 +21,11 @@ supersedes the old one and update the old one's status.
 | [0012](0012-classifier-training-data.md) | Pinned public sources, splits by source or text hash, MinHash dedupe within a label, benign BIPIA twins, SPML injections excluded | Accepted |
 | [0013](0013-training-on-the-mac.md) | Train DeBERTa-v3-small with a script on the Apple GPU; safetensors only; typed numpy helpers | Accepted |
 | [0014](0014-classifier-layer.md) | int8 ONNX bundle with hash check, 512-token sliding windows with max score, optional `classifier_block` threshold | Accepted |
-| [0015](0015-spotlighting-and-sanitize.md) | `SHIELD_SPOTLIGHT` modes with a per-request boundary, `sanitize` for indirect content, `developer` as `system` | Accepted |
+| [0015](0015-spotlighting-and-sanitize.md) | `SHIELD_SPOTLIGHT` modes with a per-request boundary, `sanitize` for indirect content, `developer` as `system` | Accepted (datamarking amended by 0019) |
 | [0016](0016-tool-call-policy.md) | Tool registry YAML, unknown tools as sinks, hashed taint fingerprints, regex PII instead of Presidio, confirmation by replaying the stored answer | Accepted |
 | [0017](0017-output-guard-and-streaming.md) | Output guard that edits rather than refuses, streaming with safe-boundary buffering | Accepted |
 | [0018](0018-red-team-evaluation.md) | Red-team evaluation: garak as a separate tool, tool-effect scoring for PyRIT, full AgentDojo, generated custom suite, dev/holdout adaptive loop | Accepted |
+| [0019](0019-grounded-links-and-unattended-policy.md) | Links in answers must be grounded, copied identifiers split from copied text, user-named values exempt from PII, an `unattended` policy, offline AgentDojo replay | Accepted |
 
 ## Template
 
