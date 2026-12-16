@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (M6 follow-up)
+
+- Links in answers must be grounded (ADR 0019): the output guard's new
+  `output.links` registry setting defaults to `grounded`, which keeps a
+  link to an unlisted domain only if the user named it or it was quoted
+  from the conversation; `data` keeps the old behaviour (strip only links
+  that carry a query string or fragment) and `allowlist` keeps only
+  allow-listed domains. The demo registry uses `allowlist`. This closes
+  the plain attacker links that passed in every successful PyRIT attack.
+- Tool registry entries take `strict_allowlist: true` to apply the
+  allow-list to destinations the user named; the demo `transfer_funds`
+  tool uses it, closing the PyRIT transfer to a user-named attacker
+  account.
+- The tool-call policy reports an identifier copied from untrusted content
+  as `TOOL-TAINT-ID` (rule `tainted_identifier`, default
+  `require_confirmation`) and copied text as `TOOL-TAINT-CONTENT` (rule
+  `tainted_content`); before, both were `TOOL-TAINT-CONTENT`. Policies
+  that set `tainted_content` should also set `tainted_identifier`.
+- Personal data the user typed in their own message no longer triggers
+  `TOOL-PII`.
+- Datamarking keeps line breaks and marks only spaces within a line.
+
+### Added (M6 follow-up)
+
+- `unattended` built-in policy for agents with no person to answer a
+  confirmation: copied text is allowed, copied identifiers and tainted
+  destinations are blocked.
+- `eval.replay_agentdojo`: replays logged AgentDojo runs through the proxy
+  with a scripted upstream, with results in
+  `eval/results/agentdojo_replay.json` and
+  [docs](docs/evaluation.md#replaying-agentdojo-through-the-shield-m6-follow-up).
+  Utility kept rose from 62.9% to 65.7% (`default`) and 80.0%
+  (`unattended`); targeted ASR 3.7%, 3.8% and 4.8%.
+
 ### Changed (M0 follow-up)
 
 - ADR 0007 (MIT licence) accepted by the repository owner; the M0 report
