@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (M7)
+
+- Streamlit dashboard (`shield.dashboard`, [docs](docs/dashboard.md),
+  ADR 0020): decisions over time by action, top rules, interventions by
+  layer, sessions with a per-session timeline, and AgentDojo, custom-suite,
+  garak and latency charts from `eval/results/`. Started with
+  `injection-shield dashboard`; reads at most the last 64 MiB and 200,000
+  events of the log and reports lines it cannot parse.
+- `dashboard` optional extra (Streamlit and Altair):
+  `pip install 'injection-shield[dashboard]'`. The `dev` group installs it.
+- `GuardEvent.from_ndjson` reads an event back from the log; the
+  `@timestamp` field now validates under its alias.
+- `Dockerfile` (base image pinned by digest, locked dependencies installed
+  with hashes, user 10001) and `compose.yaml`, which starts the proxy and
+  the dashboard on loopback with a read-only root filesystem, no
+  capabilities and resource limits; `compose.classifier.yaml` mounts a
+  classifier bundle read-only.
+- Drafts of the M7 blog post and talk outline in `docs/publication/`.
+
+### Changed (M7)
+
+- README: M7 status, quickstarts for Docker, pip and any OpenAI client,
+  a results table with the live numbers after ADR 0019, and a limitations
+  section.
+
 ### Changed (M6 follow-up)
 
 - Links in answers must be grounded (ADR 0019): the output guard's new

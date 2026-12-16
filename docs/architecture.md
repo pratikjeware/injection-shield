@@ -24,8 +24,9 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Classifier training pipeline (data, augmentation, training, export) | `training/` | **Built (M3)** |
 | Classifier evaluation against the ProtectAI baseline | `eval/classifier_eval.py` | **Built (M3)** |
 | AgentDojo spotlighting ablation | `eval/run_agentdojo.py` | **Built (M4)** |
-| Full evaluation harness (garak, PyRIT, full AgentDojo) | `eval/` | Planned (M6) |
-| Dashboard | `dashboard/` | Planned (M7) |
+| Full evaluation harness (garak, PyRIT, full AgentDojo) | `eval/` | **Built (M6)** |
+| Dashboard (Streamlit, optional `dashboard` extra) | `shield/dashboard/` | **Built (M7)** |
+| Container image and compose (proxy and dashboard) | `Dockerfile`, `compose.yaml` | **Built (M7)** |
 
 ## Components
 

@@ -58,6 +58,7 @@ nav:
   - Installation: installation.md
   - Usage: usage.md
   - Configuration: configuration.md
+  - Dashboard: dashboard.md
   - Demo agent: demo-agent.md
   - Evaluation: evaluation.md
   - Model card: model-card.md
@@ -91,6 +92,7 @@ nav:
       - "0017 Output guard and streaming": decisions/0017-output-guard-and-streaming.md
       - "0018 Red-team evaluation method": decisions/0018-red-team-evaluation.md
       - "0019 Grounded links and unattended policy": decisions/0019-grounded-links-and-unattended-policy.md
+      - "0020 Dashboard and packaging": decisions/0020-dashboard-and-packaging.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md
@@ -99,3 +101,7 @@ nav:
       - M4 Spotlighting and sanitize: milestones/M4.md
       - M5 Tool-call policy and output guard: milestones/M5.md
       - M6 Red-team evaluation: milestones/M6.md
+      - M7 Dashboard, packaging, publication: milestones/M7.md
+  - Publication (drafts):
+      - Blog post: publication/blog-post.md
+      - Talk outline: publication/talk-outline.md

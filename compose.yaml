@@ -52,7 +52,7 @@ services:
       - --event-log=/data/logs/shield-events.ndjson
       - --results-dir=/app/eval/results
     ports:
-      - "127.0.0.1:${SHIELD_DASHBOARD_PORT:-8501}:8501"
+      - "127.0.0.1:${DASHBOARD_HOST_PORT:-8501}:8501"
     volumes:
       - shield-logs:/data/logs:ro
     tmpfs:

@@ -193,15 +193,20 @@ def _benchmarks_tab(results: Path) -> None:
             "AgentDojo, full suites",
             benchmarks.agentdojo(results),
             charts.agentdojo_chart,
-            "python -m eval.run_agentdojo --full",
+            "python -m eval.run_agentdojo --full --arms none,shield",
         )
         _benchmark(
             "Custom suite, attack success by goal",
             benchmarks.custom_suite(results),
             charts.custom_chart,
-            "python -m eval.redteam.custom_suite",
+            "python -m eval.redteam.custom_suite --end-to-end",
         )
-        _benchmark("garak", benchmarks.garak(results), charts.garak_chart, "eval/redteam garak")
+        _benchmark(
+            "garak",
+            benchmarks.garak(results),
+            charts.garak_chart,
+            "python -m eval.redteam.run_garak",
+        )
         _benchmark(
             "Latency per layer",
             benchmarks.latency(results),

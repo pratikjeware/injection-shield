@@ -226,6 +226,23 @@ jq -c 'select(.event.action == "block") | {request_id, source: .message.source, 
 
 The [telemetry reference](reference/telemetry.md) documents every field.
 
+## Watch it in the dashboard
+
+```bash
+uv run injection-shield dashboard            # http://127.0.0.1:8501
+```
+
+Expected output:
+
+```text
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:8501
+```
+
+`--event-log`, `--results-dir`, `--host` and `--port` change where it reads
+from and listens. The [Dashboard](dashboard.md) page describes every panel.
+
 ## Run the demo agent
 
 See [Demo agent](demo-agent.md).

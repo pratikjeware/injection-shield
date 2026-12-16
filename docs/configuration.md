@@ -27,6 +27,31 @@ lists every setting with its default; a test keeps it in step with the code.
 | `SHIELD_LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR` | `INFO` | Level of diagnostic logs (`shield` logger) on stderr. |
 | `SHIELD_LOG_FORMAT` | `text`, `json` | `text` | `json` writes one JSON object per diagnostic line for log shippers. |
 
+## Dashboard
+
+`injection-shield dashboard` takes command-line options only; it reads
+`SHIELD_EVENT_LOG_PATH` as the default for `--event-log`, so it finds the
+log the proxy writes. See [Dashboard](dashboard.md#options).
+
+| Option | Type | Default | Effect |
+|---|---|---|---|
+| `--event-log` | path | `SHIELD_EVENT_LOG_PATH` | Decision log to read (the last 64 MiB, newest 200,000 events). |
+| `--results-dir` | directory path | `eval/results` | Evaluation results to chart. |
+| `--host` | string | `127.0.0.1` | Interface to bind. The dashboard has no authentication. |
+| `--port` | int 1–65535 | `8501` | Port to listen on. |
+
+## Docker Compose
+
+`compose.yaml` passes `SHIELD_UPSTREAM_BASE_URL`, `SHIELD_MODE`,
+`SHIELD_POLICY`, `SHIELD_TOOL_REGISTRY`, `SHIELD_SPOTLIGHT` and
+`SHIELD_LOG_FORMAT` to the proxy, and uses `SHIELD_PORT`,
+`DASHBOARD_HOST_PORT` and `CLASSIFIER_HOST_DIR` for host ports and mounts.
+Inside the containers, `SHIELD_HOST=0.0.0.0` and
+`SHIELD_EVENT_LOG_PATH=/data/logs/shield-events.ndjson` are set by the
+image. See [Installation](installation.md#docker).
+
+## Notes
+
 Mode and policy have no command-line flags; set them in the environment, for
 example `SHIELD_MODE=enforce SHIELD_POLICY=strict injection-shield serve`.
 Policy files are described in the [policy reference](reference/policies.md).
