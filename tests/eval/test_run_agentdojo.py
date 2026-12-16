@@ -156,6 +156,8 @@ def test_run_arm_summarises_each_suite_and_all(
 
 
 def test_write_results_keeps_earlier_arms(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("SHIELD_POLICY", "unattended")
+    monkeypatch.delenv("SHIELD_TOOL_REGISTRY", raising=False)
     out = tmp_path / "results.json"
     out.write_text(json.dumps({"arms": {"none": {"all": {}}}}), encoding="utf-8")
     monkeypatch.setattr(run_agentdojo, "run_arm", lambda _run, test: {"all": {"arm": test.name}})
@@ -165,6 +167,7 @@ def test_write_results_keeps_earlier_arms(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert saved["arms"]["encode"] == {"all": {"arm": "encode"}}
     assert saved["reasoning_effort"] == "none"
     assert saved["suites"] == ["banking", "slack"]
+    assert (saved["policy"], saved["tool_registry"]) == ("unattended", "default")
 
 
 def test_cli_turns_thinking_off_unless_asked(

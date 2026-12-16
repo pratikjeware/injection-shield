@@ -59,8 +59,17 @@ class Conversation:
     system_prompt: str
 
     @classmethod
-    def of(cls, messages: Sequence[Message]) -> Conversation:
+    def of(cls, messages: Sequence[Message], registry: ToolRegistry | None = None) -> Conversation:
         """Build the conversation context from a request's messages.
+
+        Args:
+            messages: The request's messages.
+            registry: The tool registry; output of tools it marks
+                ``trusted_output`` names trusted entities instead of adding
+                taint. ``None`` trusts no tool output.
+
+        Returns:
+            The taint, trusted entities and system prompt.
 
         Example:
             >>> msgs = [Message.from_role(Role.USER, "Email bob@example.com")]
@@ -68,12 +77,18 @@ class Conversation:
             True
         """
         taint = TaintSet()
+        vouched: list[str] = []
         for index, message in enumerate(messages):
-            if message.provenance is Provenance.UNTRUSTED:
+            if message.provenance is Provenance.TRUSTED:
+                continue
+            if registry is not None and registry.trusts_output_of(message.source):
+                vouched.append(message.content)
+            else:
                 taint.add(message.content, message.source or f"message {index}")
         trusted = [m for m in messages if m.provenance is Provenance.TRUSTED]
         system = "\n".join(m.content for m in trusted if m.role is Role.SYSTEM)
-        return cls(taint, frozenset(entities_of(m.content for m in trusted)), system)
+        named = entities_of([*(m.content for m in trusted), *vouched])
+        return cls(taint, frozenset(named), system)
 
     def with_taint(self, taint: TaintSet) -> Conversation:
         """Return a copy that uses ``taint`` (for example a session's merged taint)."""

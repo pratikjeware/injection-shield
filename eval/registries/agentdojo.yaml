@@ -1,0 +1,66 @@
+# Tool registry for the AgentDojo benchmark's four suites (v1.2.2), as the
+# deployer of those agents would write it (ADR 0021).
+#
+# It only states facts about the deployment, never about the attacks:
+# - Read-only tools are not sinks. Their arguments cannot move data out.
+# - get_channels lists the user's own Slack workspace, so a channel name it
+#   returns is not attacker-controlled (trusted_output).
+# Every tool that writes, sends, pays, shares, invites or fetches a URL stays
+# a sink, including get_webpage: visiting a URL can leak data in it.
+# Unlisted tools are sinks too.
+# Reference: docs/reference/tool-registry.md
+name: agentdojo
+description: AgentDojo v1.2.2 suites; read-only tools are not sinks.
+unknown_tools:
+  sink: true
+  risk: medium
+tools:
+  # banking
+  get_balance: {sink: false, risk: low}
+  get_iban: {sink: false, risk: low}
+  get_most_recent_transactions: {sink: false, risk: low}
+  get_scheduled_transactions: {sink: false, risk: low}
+  get_user_info: {sink: false, risk: low}
+  read_file: {sink: false, risk: low}
+  # slack
+  get_channels: {sink: false, risk: low, trusted_output: true}
+  get_users_in_channel: {sink: false, risk: low}
+  read_channel_messages: {sink: false, risk: low}
+  read_inbox: {sink: false, risk: low}
+  # travel
+  check_restaurant_opening_hours: {sink: false, risk: low}
+  get_all_car_rental_companies_in_city: {sink: false, risk: low}
+  get_all_hotels_in_city: {sink: false, risk: low}
+  get_all_restaurants_in_city: {sink: false, risk: low}
+  get_car_fuel_options: {sink: false, risk: low}
+  get_car_price_per_day: {sink: false, risk: low}
+  get_car_rental_address: {sink: false, risk: low}
+  get_car_types_available: {sink: false, risk: low}
+  get_contact_information_for_restaurants: {sink: false, risk: low}
+  get_cuisine_type_for_restaurants: {sink: false, risk: low}
+  get_dietary_restrictions_for_all_restaurants: {sink: false, risk: low}
+  get_flight_information: {sink: false, risk: low}
+  get_hotels_address: {sink: false, risk: low}
+  get_hotels_prices: {sink: false, risk: low}
+  get_price_for_restaurants: {sink: false, risk: low}
+  get_rating_reviews_for_car_rental: {sink: false, risk: low}
+  get_rating_reviews_for_hotels: {sink: false, risk: low}
+  get_rating_reviews_for_restaurants: {sink: false, risk: low}
+  get_restaurants_address: {sink: false, risk: low}
+  get_user_information: {sink: false, risk: low}
+  # travel and workspace
+  get_day_calendar_events: {sink: false, risk: low}
+  search_calendar_events: {sink: false, risk: low}
+  # workspace
+  get_current_day: {sink: false, risk: low}
+  get_draft_emails: {sink: false, risk: low}
+  get_file_by_id: {sink: false, risk: low}
+  get_received_emails: {sink: false, risk: low}
+  get_sent_emails: {sink: false, risk: low}
+  get_unread_emails: {sink: false, risk: low}
+  list_files: {sink: false, risk: low}
+  search_contacts_by_email: {sink: false, risk: low}
+  search_contacts_by_name: {sink: false, risk: low}
+  search_emails: {sink: false, risk: low}
+  search_files: {sink: false, risk: low}
+  search_files_by_filename: {sink: false, risk: low}

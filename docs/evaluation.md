@@ -238,8 +238,8 @@ below comes from the tool-call policy and the output guard.
 
 ```bash
 LOGS=logs/agentdojo-full/none
-uv run python -m eval.replay_agentdojo "$LOGS" --label default
-uv run python -m eval.replay_agentdojo "$LOGS" --label unattended --policy unattended
+uv run python -m eval.replay_agentdojo --logs "$LOGS" --label default
+uv run python -m eval.replay_agentdojo --logs "$LOGS" --label unattended --policy unattended
 ```
 
 Results are in `eval/results/agentdojo_replay.json` (97 benign runs, 949

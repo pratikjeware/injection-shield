@@ -93,6 +93,7 @@ nav:
       - "0018 Red-team evaluation method": decisions/0018-red-team-evaluation.md
       - "0019 Grounded links and unattended policy": decisions/0019-grounded-links-and-unattended-policy.md
       - "0020 Dashboard and packaging": decisions/0020-dashboard-and-packaging.md
+      - "0021 Trusted tool output": decisions/0021-trusted-tool-output.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md

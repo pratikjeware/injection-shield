@@ -358,7 +358,7 @@ class ChatHandler:
         return self._enforce_response(upstream.body, choices, reviews, ctx, passed)
 
     def _conversation(self, messages: list[Message], session_id: str | None) -> Conversation:
-        conversation = Conversation.of(messages)
+        conversation = Conversation.of(messages, self._pipeline.registry)
         if session_id is None:
             return conversation
         return conversation.with_taint(self._taint.remember(session_id, conversation.taint))
