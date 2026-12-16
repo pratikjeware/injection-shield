@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [docs](docs/evaluation.md#replaying-agentdojo-through-the-shield-m6-follow-up).
   Utility kept rose from 62.9% to 65.7% (`default`) and 80.0%
   (`unattended`); targeted ASR 3.7%, 3.8% and 4.8%.
+- Live rerun of the shield arms after ADR 0019: AgentDojo utility 16.5% to
+  22.7% with targeted ASR 2.63% to 2.95%; PyRIT attack success through the
+  shield 18.5% to 0%.
 
 ### Changed (M0 follow-up)
 
