@@ -191,6 +191,19 @@ Tests never download anything: `tests/tiny_model.py` builds a two-layer
 DeBERTa-v2 with random weights, which exercises training, export,
 quantisation and the shield's classifier layer in seconds.
 
+## Making a release
+
+1. In a pull request, set `version` in `pyproject.toml` (and the project's
+   entry in `uv.lock`), move the `Unreleased` changelog entries under the
+   new version, and update the README status.
+2. After it merges, tag the merge commit `vX.Y.Z` and publish a GitHub
+   release from the tag with the changelog section as notes.
+3. Publishing the release runs `.github/workflows/release.yml`, which
+   builds from the tag, checks the tag matches the version, and uploads to
+   PyPI with trusted publishing ([ADR 0022](decisions/0022-pypi-trusted-publishing.md)).
+   For a tag that already has a release, run the workflow by hand with the
+   tag as input.
+
 ## Building the docs
 
 ```bash

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (release)
+
+- `.github/workflows/release.yml` uploads a release to PyPI with trusted
+  publishing when a GitHub release is published, or by hand for an
+  existing tag (ADR 0022).
+
 ### Added (utility target)
 
 - `trusted_output` on a listed tool in the tool registry: values in that
