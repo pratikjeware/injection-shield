@@ -41,5 +41,6 @@ def test_tools_that_write_or_reach_a_url_stay_sinks(registry: ToolRegistry, tool
     assert registry.spec(tool).sink
 
 
-def test_only_the_channel_list_is_trusted(registry: ToolRegistry) -> None:
-    assert [t for t, spec in registry.tools.items() if spec.trusted_output] == ["get_channels"]
+def test_no_tool_output_is_trusted(registry: ToolRegistry) -> None:
+    # The Slack suite injects through a channel name, so get_channels is not trustworthy.
+    assert not any(spec.trusted_output for spec in registry.tools.values())

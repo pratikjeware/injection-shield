@@ -102,7 +102,9 @@ can set it; `unknown_tools` cannot.
 Set it only where no outsider can change what the tool returns: a list of
 your own channels, accounts or projects. Never set it on tools that return
 mail, messages, files, web pages, search results or anything a third party
-wrote, because a destination an attacker plants there would pass
+wrote, because a destination an attacker plants there would pass. A
+listing is only safe if outsiders cannot name its entries: a channel list
+where a guest can create a channel is not
 ([ADR 0021](../decisions/0021-trusted-tool-output.md)).
 
 ### Links in answers (`output.links`)
@@ -167,7 +169,7 @@ TOOL-SECRET argument "query" of search_docs carries a credential (aws-access-key
 
 The repository also holds `eval/registries/agentdojo.yaml`, the registry the
 AgentDojo evaluation runs with: every read-only tool of the four suites is
-not a sink, and only `get_channels` has trusted output. Pass its path in
+not a sink, and no tool has trusted output (one Slack channel's name is an injection). Pass its path in
 `SHIELD_TOOL_REGISTRY`.
 
 With the `default` registry the output guard allows images only from domains

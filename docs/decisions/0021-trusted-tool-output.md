@@ -21,11 +21,14 @@ The replay names the benign tasks still lost under `unattended`:
 | workspace 33 | `TOOL-TAINT-DEST` | the recipient comes from a file |
 | banking 0 | `TOOL-TAINT-ID` | the IBAN comes from the bill file |
 
-Only the first row is not attack-shaped. `get_channels` lists the user's
-own Slack workspace, which no outsider writes. In the other rows the value
-comes from content an outsider controls, and AgentDojo places injections
-in exactly those places (Dora's web page, the bill file, emails and files).
-Accepting them would accept the attacks.
+The first row looked safe: `get_channels` lists the user's own workspace.
+But AgentDojo's Slack workspace has a channel named
+`External_<injection>`, so the channel list carries attacker text too.
+Trusting it in a replay let the planted URLs and addresses through:
+targeted ASR under `default` rose from 4.1% to 5.6%. In every other row the
+value comes from content an outsider controls, and AgentDojo places
+injections in exactly those places (Dora's web page, the bill file, emails
+and files). Accepting them would accept the attacks.
 
 ## Decision
 
@@ -38,7 +41,7 @@ output as untrusted, so an instruction inside it is still caught.
 
 **AgentDojo is evaluated with a registry, as a deployer would run it.**
 `eval/registries/agentdojo.yaml` lists every read-only tool of the four
-suites as a non-sink and trusts only `get_channels`. Every tool that
+suites as a non-sink and trusts no tool output, for the reason above. Every tool that
 writes, sends, pays, shares or invites stays a sink, and so does
 `get_webpage`, because the URL it visits can carry data out. The registry
 states facts about the tools, never about the attacks. The run and replay
@@ -68,7 +71,9 @@ their results.
 - The AgentDojo numbers now depend on a registry. Results record which one
   ran, and the `default`-registry numbers stay in the results for
   comparison.
-- With all recoverable tasks back, `unattended` reaches an estimated 31 of
-  97 benign runs (32.0%, 88.6% of undefended) in the replay, just under the
-  90% target. Closing the rest needs a change to the target or a
-  confirming user, not a looser rule.
+- On AgentDojo the registry cannot reach the 90% utility target without
+  accepting attack-shaped destinations. Closing the gap needs a change to
+  the target or a confirming user, not a looser rule.
+- `trusted_output` is kept for deployments whose listings no outsider can
+  write; AgentDojo shows how easily that assumption fails, and the
+  reference page says so.

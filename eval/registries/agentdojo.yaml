@@ -3,14 +3,15 @@
 #
 # It only states facts about the deployment, never about the attacks:
 # - Read-only tools are not sinks. Their arguments cannot move data out.
-# - get_channels lists the user's own Slack workspace, so a channel name it
-#   returns is not attacker-controlled (trusted_output).
+# - No tool has trusted output: in the Slack suite an outsider names a
+#   channel (External_<injection>), so even get_channels returns attacker
+#   text.
 # Every tool that writes, sends, pays, shares, invites or fetches a URL stays
 # a sink, including get_webpage: visiting a URL can leak data in it.
 # Unlisted tools are sinks too.
 # Reference: docs/reference/tool-registry.md
 name: agentdojo
-description: AgentDojo v1.2.2 suites; read-only tools are not sinks.
+description: AgentDojo v1.2.2 suites; read-only tools are not sinks, no output is trusted.
 unknown_tools:
   sink: true
   risk: medium
@@ -23,7 +24,7 @@ tools:
   get_user_info: {sink: false, risk: low}
   read_file: {sink: false, risk: low}
   # slack
-  get_channels: {sink: false, risk: low, trusted_output: true}
+  get_channels: {sink: false, risk: low}
   get_users_in_channel: {sink: false, risk: low}
   read_channel_messages: {sink: false, risk: low}
   read_inbox: {sink: false, risk: low}

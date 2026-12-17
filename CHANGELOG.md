@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tool's output count as named by the user and are not recorded as taint;
   detection still scans the output (ADR 0021).
 - `eval/registries/agentdojo.yaml`, the AgentDojo suites' tool registry:
-  read-only tools are not sinks and `get_channels` has trusted output.
+  read-only tools are not sinks; no output is trusted.
 - `eval.run_agentdojo` and `eval.replay_agentdojo` record the policy and
   tool registry they ran with (`SHIELD_POLICY`, `SHIELD_TOOL_REGISTRY`).
 
