@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The replay commands in `docs/evaluation.md` pass the log folder with
   `--logs`.
 
+## [1.0.0] - 2026-12-17
+
+First release: milestones M0 to M7.
+
 ### Added (M7)
 
 - Streamlit dashboard (`shield.dashboard`, [docs](docs/dashboard.md),
@@ -312,3 +316,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model and telemetry example use the `Label` enum and the
   `require_confirmation` action.
 - AGENTS.md: points to `docs/sandbox.md` for the sandbox definition.
+
+[Unreleased]: https://github.com/pratikjeware/injection-shield/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/pratikjeware/injection-shield/releases/tag/v1.0.0
