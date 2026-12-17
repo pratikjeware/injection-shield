@@ -1,6 +1,6 @@
 [project]
 name = "injection-shield"
-version = "0.1.0"
+version = "1.0.0"
 description = "A benchmarked runtime firewall for LLM agents: layered defense against direct and indirect prompt injection, jailbreaks and data exfiltration."
 readme = "README.md"
 license = "MIT"

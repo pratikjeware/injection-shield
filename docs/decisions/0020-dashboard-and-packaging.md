@@ -1,6 +1,6 @@
 # 0020 Dashboard, container image and pip packaging
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-16
 
 ## Context
