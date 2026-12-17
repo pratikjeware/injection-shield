@@ -28,6 +28,7 @@ supersedes the old one and update the old one's status.
 | [0019](0019-grounded-links-and-unattended-policy.md) | Links in answers must be grounded, copied identifiers split from copied text, user-named values exempt from PII, an `unattended` policy, offline AgentDojo replay | Accepted |
 | [0020](0020-dashboard-and-packaging.md) | Dashboard as an optional `shield.dashboard` extra with Altair charts, one hardened image for proxy and dashboard, PyPI-ready wheel | Accepted |
 | [0021](0021-trusted-tool-output.md) | `trusted_output` lets a listed tool vouch for its output; AgentDojo is evaluated with its own tool registry; the 90% utility target is recorded as not met | Accepted |
+| [0022](0022-pypi-trusted-publishing.md) | Releases go to PyPI from GitHub Actions with trusted publishing; no API token anywhere | Accepted |
 
 ## Template
 
