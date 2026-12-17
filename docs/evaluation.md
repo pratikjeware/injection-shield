@@ -331,6 +331,9 @@ targeted ASR.
 | `default` + registry trusting `get_channels` (withdrawn) | 26.8% | 71.4% | 5.6% | 59.3% | 22 |
 | `unattended` + registry trusting `get_channels` (withdrawn) | 32.0% | 85.7% | 6.7% | 52.0% | 15 |
 
+The two withdrawn rows come from commit `1f3f84f` and are not in the
+committed results file; the other four are.
+
 The registry removes about a quarter of the benign interventions but
 recovers no task: those interventions were not what made the tasks fail.
 Under `default` it lets one attack through (travel user task 5 with
