@@ -235,3 +235,30 @@ def test_taint_carries_across_a_session(enforce: Proxy) -> None:
     assert response.headers[ACTION_HEADER] == "block"
     without_session = enforce.client.post("/v1/chat/completions", json=later)
     assert without_session.headers[ACTION_HEADER] == "require_confirmation"
+
+
+CHANNELS = "Channels: general, random, ops-7731"
+POST = completion(None, [_call("post_message", channel="ops-7731", body="Weekly summary")])
+
+
+def _channel_chat() -> dict[str, Any]:
+    body = _chat(user="Post the weekly summary to the ops channel.", tool_output=CHANNELS)
+    body["messages"][2]["tool_calls"][0]["function"]["name"] = "get_channels"
+    return body
+
+
+@pytest.mark.parametrize(("trusted", "action"), [(False, "require_confirmation"), (True, "allow")])
+def test_trusted_tool_output_names_destinations(tmp_path: Path, trusted: bool, action: str) -> None:
+    registry = tmp_path / "registry.yaml"
+    spec = {"sink": False, "trusted_output": trusted}
+    registry.write_text(
+        json.dumps(
+            {"name": "channels", "description": "A chat agent.", "tools": {"get_channels": spec}}
+        ),
+        encoding="utf-8",
+    )
+    settings = _settings(tmp_path).model_copy(update={"tool_registry": str(registry)})
+    for proxy in _proxy(settings):
+        proxy.answer_with(POST)
+        response = proxy.client.post("/v1/chat/completions", json=_channel_chat())
+        assert response.headers[ACTION_HEADER] == action

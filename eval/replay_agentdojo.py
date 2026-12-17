@@ -387,8 +387,12 @@ def main(
 ) -> None:
     """Replay every run under LOGS and record utility and ASR under LABEL.
 
-    Example: uv run python -m eval.replay_agentdojo --logs
-    logs/agentdojo-full/none --label unattended --policy unattended
+    The tool registry comes from ``SHIELD_TOOL_REGISTRY``, as for the proxy,
+    and is recorded with the results.
+
+    Example: SHIELD_TOOL_REGISTRY=eval/registries/agentdojo.yaml uv run
+    python -m eval.replay_agentdojo --logs logs/agentdojo-full/none
+    --label registry --policy unattended
     """
     settings = ShieldSettings(
         _env_file=None,
@@ -404,6 +408,7 @@ def main(
     configs[label] = {
         "settings": {
             "policy": policy,
+            "registry": settings.tool_registry,
             "classifier": settings.classifier_dir is not None,
         },
         "all": summary(outcomes),

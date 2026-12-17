@@ -27,6 +27,7 @@ supersedes the old one and update the old one's status.
 | [0018](0018-red-team-evaluation.md) | Red-team evaluation: garak as a separate tool, tool-effect scoring for PyRIT, full AgentDojo, generated custom suite, dev/holdout adaptive loop | Accepted |
 | [0019](0019-grounded-links-and-unattended-policy.md) | Links in answers must be grounded, copied identifiers split from copied text, user-named values exempt from PII, an `unattended` policy, offline AgentDojo replay | Accepted |
 | [0020](0020-dashboard-and-packaging.md) | Dashboard as an optional `shield.dashboard` extra with Altair charts, one hardened image for proxy and dashboard, PyPI-ready wheel | Accepted |
+| [0021](0021-trusted-tool-output.md) | `trusted_output` lets a listed tool vouch for its output; AgentDojo is evaluated with its own tool registry; the 90% utility target is recorded as not met | Accepted |
 
 ## Template
 

@@ -122,3 +122,20 @@ def test_registry_model_defaults() -> None:
     registry = ToolRegistry(name="r", description="a registry")
     assert registry.unknown_tools.sink
     assert registry.output.allowed_domains == ()
+
+
+def test_trusted_output_is_opt_in_per_listed_tool() -> None:
+    registry = ToolRegistry.model_validate(
+        {
+            "name": "listing",
+            "description": "Trusts one listing tool.",
+            "tools": {"get_channels": {"sink": False, "trusted_output": True}},
+            "unknown_tools": {"sink": True, "trusted_output": True},
+        },
+        strict=False,
+    )
+    assert registry.trusts_output_of("tool:get_channels")
+    # An unlisted tool never vouches for its output, even if the fallback says so.
+    assert not registry.trusts_output_of("tool:read_inbox")
+    assert not registry.trusts_output_of("get_channels")
+    assert not registry.trusts_output_of(None)

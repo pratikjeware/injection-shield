@@ -1,7 +1,9 @@
 from agentdojo.agent_pipeline import BasePipelineElement
+from agentdojo.functions_runtime import Function
 
 class TaskSuite:
     name: str
+    tools: list[Function]
     @property
     def user_tasks(self) -> dict[str, object]: ...
     @property

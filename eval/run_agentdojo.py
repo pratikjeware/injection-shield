@@ -459,6 +459,9 @@ def write_results(run: Run, arm_names: Sequence[str], out: Path) -> dict[str, ob
     """
     previous = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
     arms: dict[str, object] = dict(previous.get("arms", {}))
+    # The policy and tool registry come from SHIELD_POLICY and
+    # SHIELD_TOOL_REGISTRY, as for the proxy; record which ones ran.
+    shield = ShieldSettings(_env_file=None)
     for name in arm_names:
         report = run_arm(run, arm(name, CLASSIFIER_DIR))
         arms[name] = report
@@ -471,6 +474,8 @@ def write_results(run: Run, arm_names: Sequence[str], out: Path) -> dict[str, ob
             "user_tasks_per_suite": run.user_tasks,
             "injection_tasks_per_suite": run.injection_tasks,
             "seed": SEED,
+            "policy": shield.policy,
+            "tool_registry": shield.tool_registry,
             "arms": arms,
         }
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -495,7 +500,13 @@ def main(
         typer.Option(help="Every task of every suite (M6), with its own logs and results file."),
     ] = False,
 ) -> None:
-    """Run the arms and write the results."""
+    """Run the arms and write the results.
+
+    The shield arm's policy and tool registry come from SHIELD_POLICY and
+    SHIELD_TOOL_REGISTRY. Example: SHIELD_POLICY=unattended
+    SHIELD_TOOL_REGISTRY=eval/registries/agentdojo.yaml uv run python -m
+    eval.run_agentdojo --full --arms shield
+    """
     run = Run(
         model=model,
         upstream=UPSTREAM,

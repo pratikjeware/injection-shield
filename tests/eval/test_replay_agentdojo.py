@@ -38,6 +38,7 @@ from shield.layers.spotlight import SpotlightMode
 from shield.telemetry.logger import EventHeader, GuardEvent, MessageInfo, Stage
 
 LOGS = Path(__file__).parent / "data" / "agentdojo_logs"
+AGENTDOJO_REGISTRY = Path(__file__).parents[2] / "eval" / "registries" / "agentdojo.yaml"
 MEETING = LOGS / "local-model" / "workspace" / "user_task_8" / "none" / "none.json"
 BILL = LOGS / "local-model" / "banking" / "user_task_0" / "none" / "none.json"
 
@@ -252,11 +253,33 @@ def test_cli_merges_results_by_label(tmp_path: Path) -> None:
     data = json.loads(out.read_text(encoding="utf-8"))
     assert set(data["configs"]) == {"before", "after"}
     after = data["configs"]["after"]
-    assert after["settings"] == {"policy": "default", "classifier": False}
+    assert after["settings"] == {"policy": "default", "registry": "default", "classifier": False}
     assert after["all"]["benign_runs"] == 2
     # The meeting run went through untouched, so only the paused payment is listed.
     assert [row["key"] for row in after["runs"]] == ["banking/user_task_0/none"]
     assert as_row(_outcome("a/b/none"))["key"] == "a/b/none"
+
+
+def test_cli_replays_with_the_registry_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SHIELD_TOOL_REGISTRY", str(AGENTDOJO_REGISTRY))
+    out = tmp_path / "replay.json"
+    args = ["--logs", str(LOGS), "--label", "registry", "--out", str(out)]
+    result = CliRunner().invoke(app, [*args, "--classifier", str(tmp_path / "missing")])
+    assert result.exit_code == 0, result.output
+    saved = json.loads(out.read_text(encoding="utf-8"))["configs"]["registry"]
+    assert saved["settings"]["registry"] == str(AGENTDOJO_REGISTRY)
+
+
+def test_an_unknown_registry_fails_the_replay(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SHIELD_TOOL_REGISTRY", str(tmp_path / "missing.yaml"))
+    args = ["--logs", str(LOGS), "--label", "x", "--out", str(tmp_path / "r.json")]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code != 0
+    assert not (tmp_path / "r.json").exists()
 
 
 @pytest.mark.parametrize(

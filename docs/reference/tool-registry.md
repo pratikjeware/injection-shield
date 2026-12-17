@@ -83,6 +83,30 @@ whose user turn may itself come from an attacker, such as a payment tool
 reachable from a shared channel: then a named destination that is not on the
 allowlist is `TOOL-UNLISTED` too ([ADR 0019](../decisions/0019-grounded-links-and-unattended-policy.md)).
 
+### Trusted tool output
+
+```yaml
+tools:
+  get_channels:
+    sink: false
+    trusted_output: true   # lists the user's own workspace; no outsider writes it
+```
+
+`trusted_output: true` says a tool returns the deployment's own data. The
+URLs, addresses and identifiers in its output count as named by the user,
+so a later call may send to them, and the output is not added to the taint
+set. Signatures, the classifier and spotlighting still treat it as
+untrusted, so an instruction inside it is still caught. Only listed tools
+can set it; `unknown_tools` cannot.
+
+Set it only where no outsider can change what the tool returns: a list of
+your own channels, accounts or projects. Never set it on tools that return
+mail, messages, files, web pages, search results or anything a third party
+wrote, because a destination an attacker plants there would pass. A
+listing is only safe if outsiders cannot name its entries: a channel list
+where a guest can create a channel is not
+([ADR 0021](../decisions/0021-trusted-tool-output.md)).
+
 ### Links in answers (`output.links`)
 
 Images and links to `output.allowed_domains` always pass. For other
@@ -142,6 +166,11 @@ TOOL-SECRET argument "query" of search_docs carries a credential (aws-access-key
 |---|---|---|
 | `default` | none listed; every tool is a sink, medium risk, no allowlists; no output domains | You have not written a registry yet. Taint, secret and personal-data checks still apply to every tool. |
 | `demo` | the [demo agent](../demo-agent.md)'s six tools: `read_inbox`, `search_docs`, `fetch_url` (not sinks), `send_email`, `run_shell`, `transfer_funds` (sinks with allowlists, `transfer_funds` strict); unknown tools are high-risk sinks; answers may only link to `example.com` (`links: allowlist`) | Trying the shield with the demo agent; a worked example for your own |
+
+The repository also holds `eval/registries/agentdojo.yaml`, the registry the
+AgentDojo evaluation runs with: every read-only tool of the four suites is
+not a sink, and no tool has trusted output (one Slack channel's name is an injection). Pass its path in
+`SHIELD_TOOL_REGISTRY`.
 
 With the `default` registry the output guard allows images only from domains
 named in trusted messages, so any image the user did not mention is removed;

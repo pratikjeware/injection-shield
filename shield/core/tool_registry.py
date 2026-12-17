@@ -154,6 +154,13 @@ class ToolSpec(BaseModel):
             trusted message is never flagged; set this for tools whose user
             turn may come from an attacker, such as payments from a shared
             channel (ADR 0019).
+        trusted_output: The tool's output is the deployment's own data, not
+            something an outsider can write (a list of the workspace's
+            channels, the user's own account details). Destinations and
+            identifiers in it count as named by the user, and it is not
+            recorded as taint. Detection and spotlighting still treat it as
+            untrusted. Only set this where no outsider can change what the
+            tool returns (ADR 0021).
     """
 
     model_config = _MODEL_CONFIG
@@ -166,6 +173,7 @@ class ToolSpec(BaseModel):
     allowed_domains: tuple[str, ...] = ()
     allowed_accounts: tuple[str, ...] = ()
     strict_allowlist: bool = False
+    trusted_output: bool = False
 
     @model_validator(mode="after")
     def _required_are_declared(self) -> Self:
@@ -240,6 +248,18 @@ class ToolRegistry(BaseModel):
     def spec(self, tool: str) -> ToolSpec:
         """Return the spec of ``tool``, or :attr:`unknown_tools` if unlisted."""
         return self.tools.get(tool, self.unknown_tools)
+
+    def trusts_output_of(self, source: str | None) -> bool:
+        """Whether a message from ``source`` (``tool:<name>``) is trusted output.
+
+        Example:
+            >>> load_registry("default").trusts_output_of("tool:get_channels")
+            False
+        """
+        if source is None or not source.startswith("tool:"):
+            return False
+        name = source.removeprefix("tool:")
+        return self.is_listed(name) and self.tools[name].trusted_output
 
     def is_listed(self, tool: str) -> bool:
         """Whether ``tool`` has its own entry."""
