@@ -1,10 +1,8 @@
 # Defense-in-depth against indirect prompt injection: what actually moves ASR?
 
-!!! note "Draft"
-    This is a draft for the M7 blog post. It is not published. Every number
-    comes from the committed results in `eval/results/` or the live reruns
-    documented in [Evaluation](../evaluation.md); check them again before
-    publishing.
+*InjectionShield 1.0.0, December 2026. Every number comes from the
+committed results in `eval/results/` or the live reruns documented in
+[Evaluation](../evaluation.md).*
 
 An agent that reads email, web pages or shared documents takes orders from
 whoever wrote them. That is indirect prompt injection, and it sits at the
@@ -134,6 +132,26 @@ a tool output), "send it to the address on her website" (the recipient
 comes from a web page). A confirmation prompt is the right answer for a
 human-facing agent, but an unattended benchmark cannot click "yes".
 
+I tried to close the gap without loosening a rule. A tool registry that
+tells the shield which tools only read data removed a quarter of the
+benign pauses in a replay, but recovered no task: the pauses it removed
+were not the ones failing the tasks. The opt-in `unattended` policy, which
+blocks instead of pausing and lets copied text through, keeps 80%, at
+5.2% ASR instead of 4.1%.
+
+The most instructive failure was my own. Slack's channel list looked like
+safe, first-party data, so I let the registry mark it as trusted. Utility
+rose to 86%, and so did attack success: AgentDojo's Slack workspace has a
+channel whose *name* is the injection. Thirteen more attacks got through
+before the replay caught it. "Trusted" data is only as trusted as the least
+trusted person who can write to it.
+
+So the 90% target is recorded as not met. Every task still lost sends
+money, an invitation or an email to a destination read from a file, an
+email or a web page, which is exactly where the attacker plants theirs.
+Telling those apart needs a person, or a policy that knows the user's
+intent better than a flow tracker can.
+
 AgentDojo's own baselines show the same trade-off. Its `tool_filter`
 reached 3.1% ASR at 20% utility, and a transformer injection detector
 reached 1.9% at 15%, on the same subset where the shield scored 8.1% at
@@ -159,6 +177,10 @@ window.
 5. **Measure utility as seriously as ASR.** A defense that blocks the
    user's own task will be turned off.
 
-The code, results and every number in this post are in the repository,
-with the scripts to reproduce them. Prompt injection is not solved; the
+The code, results and every number in this post are in the
+[repository](https://github.com/pratikjeware/injection-shield), with the
+scripts to reproduce them. Version 1.0.0 is on the
+[releases page](https://github.com/pratikjeware/injection-shield/releases/tag/v1.0.0);
+`pip install "injection-shield[dashboard] @ git+https://github.com/pratikjeware/injection-shield.git@v1.0.0"`
+and `injection-shield serve` put it in front of any OpenAI-compatible model. Prompt injection is not solved; the
 honest goal is to make attacks expensive, visible and mostly harmless.

@@ -412,7 +412,7 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 - [x] Streamlit dashboard: decisions over time, top signatures, layer attribution, per-session timeline, benchmark charts ([docs](docs/dashboard.md)).
 - [x] `docker compose up` brings proxy + dashboard; `pip install injection-shield` library (PyPI-ready wheel with a `dashboard` extra; the upload is part of the release).
 - [x] README: quickstart (point any OpenAI-compatible client at `http://localhost:8080/v1`), architecture, results, limitations.
-- [ ] Blog + talk: "Defense-in-depth against indirect prompt injection: what actually moves ASR?" (drafts in [docs/publication/](docs/publication/blog-post.md); not yet published).
+- [ ] Blog + talk: "Defense-in-depth against indirect prompt injection: what actually moves ASR?" (final post in [docs/publication/](docs/publication/blog-post.md), with the 1.0.0 and utility-target results; the talk outline is a draft).
 
 **Acceptance:** v1.0.0 release. **Status:** released as `v1.0.0`; the PyPI upload and publishing the post follow. See the [M7 report](docs/milestones/M7.md).
 
