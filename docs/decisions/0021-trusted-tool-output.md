@@ -1,6 +1,6 @@
 # 0021 Trusted tool output and an AgentDojo tool registry
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-16
 
 ## Context
@@ -71,6 +71,11 @@ their results.
 - The AgentDojo numbers now depend on a registry. Results record which one
   ran, and the `default`-registry numbers stay in the results for
   comparison.
+- Measured in the replay ([Evaluation](../evaluation.md#utility-target-a-tool-registry-not-met)):
+  the registry cuts benign interventions from 33 to 25 (`default`) and 26
+  to 18 (`unattended`) but leaves utility at 24.7% and 29.9%, and lets one
+  more attack through under `default`. The utility target is recorded as
+  not met.
 - On AgentDojo the registry cannot reach the 90% utility target without
   accepting attack-shaped destinations. Closing the gap needs a change to
   the target or a confirming user, not a looser rule.

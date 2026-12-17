@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `eval.run_agentdojo` and `eval.replay_agentdojo` record the policy and
   tool registry they ran with (`SHIELD_POLICY`, `SHIELD_TOOL_REGISTRY`).
 
+### Changed
+
+- The AgentDojo utility target (keep 90% of undefended utility) is
+  recorded as not met, with replay evidence in `docs/evaluation.md` and
+  `eval/results/agentdojo_replay_registry.json`.
+
 ### Fixed
 
 - The replay commands in `docs/evaluation.md` pass the log folder with
