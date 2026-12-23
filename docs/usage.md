@@ -27,6 +27,10 @@ Mode and policy are set in the environment:
 SHIELD_MODE=enforce SHIELD_POLICY=strict uv run injection-shield serve
 ```
 
+For an agent that reads content from strangers, `SHIELD_POLICY=hardened` also
+cuts sentences that ask for an action out of tool output
+([embedded requests](reference/embedded-requests.md)).
+
 `injection-shield signatures` prints the built-in signatures as a Markdown
 table. `injection-shield --version` prints the version; `--help` works on every
 command. Stop the proxy with Ctrl+C.

@@ -15,6 +15,7 @@ thresholds:
 on_direct_injection: block    # trusted user messages
 on_indirect_injection: sanitize # untrusted content: tool output, retrieved documents
 on_output_exfiltration: block # the model's answer and its tool-call arguments
+on_embedded_request: allow    # sentences in untrusted content that ask for an action (optional)
 tool_calls:                   # M5 tool-call policy (optional; these are the defaults)
   tainted_destination: block          # destination comes from untrusted content
   tainted_identifier: require_confirmation # argument carries an identifier from untrusted content
@@ -43,6 +44,11 @@ model ([text](spotlighting.md#sanitized-content),
 [ADR 0015](../decisions/0015-spotlighting-and-sanitize.md)).
 `require_confirmation` is not accepted in these three rules.
 
+`on_embedded_request` accepts `allow` (the default: the check does not run),
+`sanitize` (cut the sentences, keep the rest) and `block`
+([reference](embedded-requests.md),
+[ADR 0023](../decisions/0023-embedded-requests.md)).
+
 `tool_calls` rules accept `allow`, `require_confirmation` and `block`;
 `output` rules accept `allow`, `sanitize` and `block`. Leave a section out
 to get the defaults above. Which tools are sinks and what their allowlists
@@ -56,6 +62,7 @@ are is not part of the policy: it is the [tool registry](tool-registry.md)
 | Policy | `heuristics_block` | `classifier_block` | Acts on | Use when |
 |---|---|---|---|---|
 | `default` | 0.85 | 0.95 | high and critical signatures; classifier scores at the validation 1% FPR point. Sanitizes flagged untrusted content, blocks the rest | Production traffic; false positives must stay rare and agents keep running |
+| `hardened` | 0.85 | 0.95 | as `default`, and cuts sentences that ask for an action out of untrusted content | Agents that read content from strangers and act on what the *user* asks, not on what the content asks ([ADR 0023](../decisions/0023-embedded-requests.md)) |
 | `strict` | 0.55 | 0.5 | medium, high and critical signatures; any classifier attack prediction. Blocks everywhere, including every tool-call finding | High-risk agents, or tuning in `monitor` mode |
 | `unattended` | 0.85 | 0.95 | as `default`, but never asks for confirmation: untrusted identifiers and unlisted destinations are blocked, copied untrusted text and personal data are allowed (destinations are still checked) | Agents with nobody to confirm a paused call: batch jobs, scheduled agents, benchmarks ([ADR 0019](../decisions/0019-grounded-links-and-unattended-policy.md)) |
 
@@ -70,6 +77,7 @@ critical 1.0. Scores below the threshold are still logged.
 | Content | Scanned with rules for role | Classifier | Policy rule |
 |---|---|---|---|
 | Untrusted message (any role) | `tool` | yes | `on_indirect_injection` |
+| Untrusted message, sentence by sentence | [embedded requests](embedded-requests.md) | no | `on_embedded_request` |
 | Trusted user message | `user` | yes | `on_direct_injection` |
 | Trusted system or assistant message | not scanned | no | always `allow` |
 | Response text and tool-call arguments | `assistant` | no (trained on inputs, not answers) | `on_output_exfiltration` |
@@ -88,7 +96,7 @@ A response choice gets the most severe action of all three.
 | Mode | `action: sanitize` means |
 |---|---|
 | `monitor` | Logged as `sanitize`; the content is forwarded unchanged. |
-| `enforce` | The flagged untrusted message is replaced by the sanitized notice and the request is forwarded; the response carries `x-shield-action: sanitize` unless a block also applied. |
+| `enforce` | The flagged untrusted message is replaced by the sanitized notice, or loses only the sentences found by `on_embedded_request`, and the request is forwarded; the response carries `x-shield-action: sanitize` unless a block also applied. |
 
 | Mode | `action: require_confirmation` means |
 |---|---|

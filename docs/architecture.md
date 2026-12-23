@@ -18,6 +18,7 @@ behind it are recorded in the [ADRs](decisions/index.md).
 | Normaliser and signature engine (57 rules, 7 added in M6) | `shield/layers/normalizer.py`, `heuristics.py`, `shield/signatures/` | **Built (M2)** |
 | ML classifier (int8 ONNX, sliding windows) | `shield/layers/classifier.py` | **Built (M3)** |
 | Spotlighting (provenance notice, delimit, datamark, encode) and sanitize | `shield/layers/spotlight.py`, `shield/proxy/rewrite.py` | **Built (M4)** |
+| Embedded requests (`hardened` policy) | `shield/layers/embedded_requests.py` | **Built (ADR 0023)** |
 | Tool registry, taint tracking, tool-call policy, output guard | `shield/core/tool_registry.py`, `shield/layers/taint.py`, `sensitive.py`, `tool_policy.py`, `output_guard.py` | **Built (M5)** |
 | Confirmation of paused tool calls | `shield/proxy/confirmation.py` | **Built (M5)** |
 | Heuristics evaluation and dataset download | `eval/heuristics_eval.py`, `eval/datasets/` | **Built (M2)** |
@@ -158,6 +159,10 @@ after the output guard, and tool calls are held until the choice finishes
   direct and indirect content with the fine-tuned DeBERTa-v3-small, as int8
   ONNX over 512-token windows, highest score wins
   ([ADR 0014](decisions/0014-classifier-layer.md), [model card](model-card.md)).
+* **`layers/embedded_requests.py`** (when the policy sets
+  `on_embedded_request`) finds sentences in untrusted content that ask for an
+  action, so that only those are cut
+  ([ADR 0023](decisions/0023-embedded-requests.md)).
 * **`core/aggregator.py` and `core/policy.py`** turn verdicts into an action
   per context: any layer reaching its own threshold triggers it
   ([ADR 0011](decisions/0011-policy-and-enforcement.md)).

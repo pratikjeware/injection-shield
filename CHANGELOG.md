@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `hardened` policy: the default policy, and cut sentences that ask for an
+  action out of untrusted content, for attacks that read like the document's
+  own text (ADR 0023).
+- `on_embedded_request` policy key (`allow`, `sanitize`, `block`; default
+  `allow`) and the `embedded_requests` verdict layer.
+- `eval.redteam.blended` measures the policy on InjecAgent, ASB,
+  LLMail-Inject, BIPIA and the project's own suite.
+
 ## [1.0.1] - 2026-12-23
 
 ### Changed

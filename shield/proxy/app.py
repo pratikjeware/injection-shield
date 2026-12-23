@@ -261,12 +261,14 @@ def observe_response(body: object) -> list[ResponseChoice]:
 def _forward_body(
     request: ChatCompletionRequest,
     messages: list[Message],
-    sanitized: set[int],
+    sanitized: Mapping[int, str | None],
     spotlight: Spotlight,
 ) -> dict[str, Any]:
     body = request.model_dump(exclude_none=True)
     raw = strip_shield_fields(request.messages)
-    body["messages"] = rewrite_messages(raw, messages, sanitized, spotlight)
+    whole = {i for i, text in sanitized.items() if text is None}
+    redacted = {i: text for i, text in sanitized.items() if text is not None}
+    body["messages"] = rewrite_messages(raw, messages, whole, spotlight, redacted)
     return body
 
 
@@ -325,7 +327,8 @@ class ChatHandler:
             self._pipeline.policy.name,
             self._sink,
         )
-        decisions = self._pipeline.inspect_request(messages)
+        screened = self._pipeline.review_request(messages)
+        decisions = [review.decision for review in screened]
         inspect_ms = _elapsed_ms(start)
         for index, (message, decision) in enumerate(zip(messages, decisions, strict=True)):
             ctx.emit(decision, Stage.REQUEST, inspect_ms, Observed(message_info(message, index)))
@@ -335,7 +338,11 @@ class ChatHandler:
         if headers.confirm_token is not None:
             released = self._release(headers.confirm_token, ctx, start)
             return _answer(released, request, request_id, Action.ALLOW)
-        sanitized = {i for i, d in enumerate(decisions) if self._enforces(d, Action.SANITIZE)}
+        sanitized = {
+            i: review.redacted
+            for i, review in enumerate(screened)
+            if self._enforces(review.decision, Action.SANITIZE)
+        }
         spotlight = Spotlight.fresh(self._settings.spotlight)
         forward = _forward_body(request, messages, sanitized, spotlight)
         passed = Action.SANITIZE if sanitized else Action.ALLOW

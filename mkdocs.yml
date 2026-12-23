@@ -70,6 +70,7 @@ nav:
       - Signatures: reference/signatures.md
       - Policies: reference/policies.md
       - Spotlighting: reference/spotlighting.md
+      - Embedded requests: reference/embedded-requests.md
       - Tool registry: reference/tool-registry.md
   - Decisions:
       - decisions/index.md
@@ -95,6 +96,7 @@ nav:
       - "0020 Dashboard and packaging": decisions/0020-dashboard-and-packaging.md
       - "0021 Trusted tool output": decisions/0021-trusted-tool-output.md
       - "0022 PyPI trusted publishing": decisions/0022-pypi-trusted-publishing.md
+      - "0023 Cutting embedded requests": decisions/0023-embedded-requests.md
   - Milestones:
       - M0 Research and setup: milestones/M0.md
       - M1 Proxy skeleton and demo agent: milestones/M1.md

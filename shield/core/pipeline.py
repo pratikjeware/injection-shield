@@ -10,6 +10,8 @@ Which text is scanned, and as which role, follows the provenance model
 * Trusted system and assistant messages are not scanned: the system prompt
   is the defender's own, and earlier assistant turns were inspected when the
   model produced them.
+* Untrusted content is also checked for embedded requests when the policy
+  sets ``on_embedded_request`` (ADR 0023).
 * The model's answer and every tool-call argument string are scanned with
   the ``assistant`` rules (``output``).
 * The classifier, when configured, also scores direct and indirect content.
@@ -32,15 +34,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from shield.core.aggregator import aggregate, combine
+from shield.core.aggregator import Finding, aggregate, combine
 from shield.core.policy import Context, Policy, load_policy
 from shield.core.tool_registry import ToolRegistry, load_registry
-from shield.core.types import Action, Decision, Message, Provenance, Role, Verdict
+from shield.core.types import Action, Decision, Label, Layer, Message, Provenance, Role, Verdict
 from shield.layers.classifier import Classifier
+from shield.layers.embedded_requests import find_requests
 from shield.layers.heuristics import SignatureEngine
 from shield.layers.output_guard import GuardResult, OutputContext, OutputGuard
 from shield.layers.taint import Entity, EntityKind, TaintSet, entities_of
 from shield.layers.tool_policy import CallContext, ToolCall, ToolCallReport, ToolPolicy
+
+EMBEDDED_REQUEST_SCORE = 0.6
+"""Score logged for an embedded request: medium, because honest mail asks
+for things too. The policy acts on the finding, not on this number."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +105,21 @@ class Conversation:
     def trusted_domains(self) -> frozenset[str]:
         """Domains named in trusted messages."""
         return frozenset(e.value for e in self.trusted if e.kind is EntityKind.DOMAIN)
+
+
+@dataclass(frozen=True, slots=True)
+class MessageReview:
+    """What the shield decided about one request message.
+
+    Attributes:
+        decision: The combined decision.
+        redacted: When the decision is ``sanitize`` only because of embedded
+            requests, the message's text without them. ``None`` means a
+            sanitized message is to be replaced whole.
+    """
+
+    decision: Decision
+    redacted: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,15 +205,46 @@ class Pipeline:
             ``allow`` with no verdicts for trusted system and assistant
             messages; otherwise the policy's decision about the scan.
         """
-        if message.provenance is Provenance.UNTRUSTED:
-            return self._decide([message.content], Role.TOOL, Context.INDIRECT)
-        if message.role is Role.USER:
-            return self._decide([message.content], Role.USER, Context.DIRECT)
-        return Decision(action=Action.ALLOW)
+        return self.review_message(message).decision
 
-    def inspect_request(self, messages: Sequence[Message]) -> list[Decision]:
-        """Decide about every message of a request, in order."""
-        return [self.inspect_message(m) for m in messages]
+    def review_message(self, message: Message) -> MessageReview:
+        """Decide about one request message, and cut embedded requests.
+
+        Args:
+            message: The message, with its provenance.
+
+        Returns:
+            The decision of :meth:`inspect_message` and, if only embedded
+            requests are to be sanitized, the text that remains.
+        """
+        if message.provenance is Provenance.UNTRUSTED:
+            decision = self._decide([message.content], Role.TOOL, Context.INDIRECT)
+            return self._cut_requests(message.content, decision)
+        if message.role is Role.USER:
+            return MessageReview(self._decide([message.content], Role.USER, Context.DIRECT))
+        return MessageReview(Decision(action=Action.ALLOW))
+
+    def review_request(self, messages: Sequence[Message]) -> list[MessageReview]:
+        """Review every message of a request, in order."""
+        return [self.review_message(m) for m in messages]
+
+    def _cut_requests(self, text: str, decision: Decision) -> MessageReview:
+        action = self._policy.on_embedded_request
+        if action is Action.ALLOW:
+            return MessageReview(decision)
+        scan = find_requests(text)
+        if not scan.count:
+            return MessageReview(decision)
+        reason = f"REQ-EMBEDDED {scan.count} sentence(s) asking for an action"
+        verdict = Verdict(
+            score=EMBEDDED_REQUEST_SCORE,
+            label=Label.INJECTION,
+            reasons=(reason,),
+            layer=Layer.EMBEDDED_REQUESTS,
+        )
+        # Content another layer already flagged is replaced whole.
+        redacted = scan.redacted if decision.action is Action.ALLOW else None
+        return MessageReview(combine(decision, [Finding(verdict, action)]), redacted)
 
     def inspect_response(self, content: str, tool_arguments: Sequence[str]) -> Decision:
         """Decide about one response choice.

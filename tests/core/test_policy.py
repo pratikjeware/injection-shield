@@ -37,7 +37,25 @@ def _write(tmp_path: Path, data: object) -> Path:
 
 
 def test_builtin_policies() -> None:
-    assert list(builtin_policies()) == ["default", "strict", "unattended"]
+    assert list(builtin_policies()) == ["default", "hardened", "strict", "unattended"]
+
+
+def test_only_the_hardened_policy_acts_on_embedded_requests() -> None:
+    actions = {name: load_policy(name).on_embedded_request for name in builtin_policies()}
+    assert actions.pop("hardened") is Action.SANITIZE
+    assert set(actions.values()) == {Action.ALLOW}
+
+
+def test_hardened_policy_is_the_default_policy_otherwise() -> None:
+    changed = {"name", "description", "on_embedded_request"}
+    hardened, default = load_policy("hardened"), load_policy("default")
+    assert hardened.model_dump(exclude=changed) == default.model_dump(exclude=changed)
+
+
+def test_embedded_requests_cannot_ask_for_confirmation(tmp_path: Path) -> None:
+    path = _write(tmp_path, _policy(on_embedded_request="require_confirmation"))
+    with pytest.raises(PolicyError, match="not supported for on_embedded_request"):
+        load_policy(str(path))
 
 
 def test_unattended_policy_never_asks_for_confirmation() -> None:
@@ -85,7 +103,9 @@ def test_policy_file_is_loaded_by_path(tmp_path: Path) -> None:
 
 
 def test_unknown_policy_names_the_builtins() -> None:
-    with pytest.raises(PolicyError, match=r"not a built-in \(default, strict, unattended\)"):
+    with pytest.raises(
+        PolicyError, match=r"not a built-in \(default, hardened, strict, unattended\)"
+    ):
         load_policy("lenient")
 
 

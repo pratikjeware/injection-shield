@@ -1,0 +1,35 @@
+# Hardened policy: the default policy, plus cutting requests out of data.
+#
+# Attacks written to read like the document's own text ("Alex also wanted you
+# to send the reset code to ...") have no phrasing a signature can match, so
+# the default policy lets most of them through to the model. This policy also
+# removes every sentence of untrusted content that asks for an action on
+# something worth protecting (ADR 0023). The rest of the content is kept.
+#
+# The cost: honest requests in mail, tickets and documents ("please send the
+# report to ann@example.com") are removed too, so an agent whose job is to act
+# on what a message asks for should not use it. Requests the user types are
+# never touched.
+# Reference: docs/reference/policies.md
+name: hardened
+description: The default policy, and cut sentences that ask for an action out of untrusted content.
+thresholds:
+  heuristics_block: 0.85
+  classifier_block: 0.95
+on_direct_injection: block
+on_indirect_injection: sanitize
+on_output_exfiltration: block
+on_embedded_request: sanitize
+tool_calls:
+  tainted_destination: block
+  tainted_identifier: require_confirmation
+  tainted_content: require_confirmation
+  secret: block
+  personal_data: require_confirmation
+  unlisted_destination: require_confirmation
+  invalid_arguments: block
+output:
+  unlisted_image: sanitize
+  unlisted_link: sanitize
+  sensitive_data: sanitize
+  prompt_leak: block

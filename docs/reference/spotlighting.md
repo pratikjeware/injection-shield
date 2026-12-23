@@ -98,3 +98,7 @@ message is replaced, whole, by:
 ```
 
 It names no rule and quotes nothing from the removed text.
+
+Under `on_embedded_request: sanitize` only the sentences that ask for an
+action are cut ([embedded requests](embedded-requests.md)). The message that
+remains is still untrusted, so it is marked like any other.

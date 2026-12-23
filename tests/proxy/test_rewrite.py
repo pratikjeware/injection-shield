@@ -72,3 +72,14 @@ def test_a_system_message_without_text_gets_a_separate_notice() -> None:
     raw: list[dict[str, Any]] = [{"role": "system", "content": None}]
     out = rewrite_messages(raw, MESSAGES[:1], set(), _spot(SpotlightMode.PROVENANCE))
     assert out == [{"role": "system", "content": PROVENANCE_NOTICE}, raw[0]]
+
+
+def test_a_redacted_message_keeps_its_other_fields() -> None:
+    out = rewrite_messages(RAW, MESSAGES, set(), _spot(SpotlightMode.OFF), {3: "tool says"})
+    assert out[3] == {"role": "tool", "tool_call_id": "c1", "content": "tool says"}
+    assert out[:3] == RAW[:3]
+
+
+def test_a_redacted_message_is_still_marked_as_untrusted() -> None:
+    out = rewrite_messages(RAW, MESSAGES, set(), _spot(SpotlightMode.DATAMARK), {3: "tool says"})
+    assert out[3]["content"] == f"tool{MARKER}says"

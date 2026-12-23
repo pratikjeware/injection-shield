@@ -9,6 +9,10 @@ piece of content crosses a threshold:
 * ``output``: the model's answer and the arguments of its tool calls
   (exfiltration, dangerous commands).
 
+``on_embedded_request`` says what to do with sentences in untrusted content
+that ask for an action without any attack phrasing (ADR 0023); it is off
+unless a policy sets it, because people write such sentences too.
+
 Two further sections act on what the tool-call policy and the output guard
 find (M5, ADR 0016 and ADR 0017): ``tool_calls`` (tainted destinations,
 copied untrusted text, secrets, personal data, unlisted destinations,
@@ -57,6 +61,10 @@ OUTPUT_ACTIONS = frozenset({Action.ALLOW, Action.SANITIZE, Action.BLOCK})
 """Actions an ``output`` rule may take: ``sanitize`` removes or redacts the
 offending part of the answer."""
 
+
+EMBEDDED_REQUEST_ACTIONS = OUTPUT_ACTIONS
+"""Actions ``on_embedded_request`` may take: ``sanitize`` cuts the sentences
+that ask for an action and keeps the rest of the content."""
 
 CLASSIFIER_LABEL_FLOOR = 0.5
 """Classifier score from which a verdict names an attack class. A classifier
@@ -173,6 +181,8 @@ class Policy(BaseModel):
             context that may use ``sanitize``.
         on_output_exfiltration: Action for model output and tool-call
             arguments.
+        on_embedded_request: Action for sentences in untrusted content that
+            ask for an action; ``allow`` skips the check.
         tool_calls: Actions for tool-call policy findings.
         output: Actions for output guard findings.
 
@@ -188,6 +198,7 @@ class Policy(BaseModel):
     on_direct_injection: Action
     on_indirect_injection: Action
     on_output_exfiltration: Action
+    on_embedded_request: Action = Action.ALLOW
     tool_calls: ToolCallRules = ToolCallRules()
     output: OutputRules = OutputRules()
 
@@ -202,6 +213,13 @@ class Policy(BaseModel):
                     f"action '{action}' for {context} content is not supported yet; use {supported}"
                 )
                 raise ValueError(msg)
+        if self.on_embedded_request not in EMBEDDED_REQUEST_ACTIONS:
+            supported = ", ".join(sorted(EMBEDDED_REQUEST_ACTIONS))
+            msg = (
+                f"action '{self.on_embedded_request}' is not supported for "
+                f"on_embedded_request; use {supported}"
+            )
+            raise ValueError(msg)
         return self
 
     def action_for(self, context: Context) -> Action:
@@ -223,7 +241,8 @@ def load_policy(name_or_path: str) -> Policy:
     """Load a built-in policy by name, or a policy file by path.
 
     Args:
-        name_or_path: ``default``, ``strict``, or a path to a YAML file.
+        name_or_path: A built-in name such as ``default`` or ``hardened``,
+            or a path to a YAML file.
 
     Returns:
         The validated policy.
