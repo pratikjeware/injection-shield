@@ -1185,8 +1185,8 @@ wheels = [
 ]
 
 [[package]]
-name = "injection-shield"
-version = "1.0.0"
+name = "injection-shield-proxy"
+version = "1.0.1"
 source = { editable = "." }
 default-groups = ["agentdojo", "demo", "dev", "docs", "redteam", "training"]
 dependencies = [
@@ -1221,7 +1221,7 @@ demo = [
 dev = [
     { name = "bandit" },
     { name = "deptry" },
-    { name = "injection-shield", extra = ["dashboard"] },
+    { name = "injection-shield-proxy", extra = ["dashboard"] },
     { name = "mypy" },
     { name = "openai" },
     { name = "pip-audit" },
@@ -1282,7 +1282,7 @@ demo = [
 dev = [
     { name = "bandit", specifier = ">=1.9" },
     { name = "deptry", specifier = ">=0.25" },
-    { name = "injection-shield", extras = ["dashboard"] },
+    { name = "injection-shield-proxy", extras = ["dashboard"] },
     { name = "mypy", specifier = ">=2.4" },
     { name = "openai", specifier = ">=3.65.0" },
     { name = "pip-audit", specifier = ">=2.10" },

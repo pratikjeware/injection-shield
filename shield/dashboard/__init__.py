@@ -11,7 +11,7 @@ The package is split so almost all of it is plain, tested Python:
 * :mod:`shield.dashboard.app` is the thin Streamlit page that wires them
   together; ``injection-shield dashboard`` starts it.
 
-Streamlit and Altair are an optional extra (``injection-shield[dashboard]``),
+Streamlit and Altair are an optional extra (``injection-shield-proxy[dashboard]``),
 so the proxy installs without them; only ``charts`` and ``app`` import them.
 See ``docs/dashboard.md`` and ADR 0020.
 """

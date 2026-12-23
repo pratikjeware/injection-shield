@@ -9,7 +9,7 @@ uv run injection-shield serve
 Expected output:
 
 ```text
-InjectionShield 1.0.0 on http://127.0.0.1:8080/v1 -> http://localhost:11434/v1 (mode=monitor, policy=default, events=logs/shield-events.ndjson)
+InjectionShield 1.0.1 on http://127.0.0.1:8080/v1 -> http://localhost:11434/v1 (mode=monitor, policy=default, events=logs/shield-events.ndjson)
 ```
 
 Options (each also has a `SHIELD_*` variable, see [Configuration](configuration.md)):

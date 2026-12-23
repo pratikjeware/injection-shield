@@ -123,4 +123,4 @@ def test_dashboard_without_streamlit_says_which_extra_to_install(
     monkeypatch.setattr("importlib.util.find_spec", lambda _: None)
     result = runner.invoke(cli.app, ["dashboard"])
     assert result.exit_code == 2
-    assert "injection-shield[dashboard]" in result.output
+    assert "injection-shield-proxy[dashboard]" in result.output

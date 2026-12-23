@@ -6,7 +6,7 @@
 ## Context
 
 The M7 acceptance criterion is a `v1.0.0` release, and README section 9
-asks for `pip install injection-shield`. Uploading needs a PyPI credential.
+asks for `pip install injection-shield`, the project's name. Uploading needs a PyPI credential.
 AGENTS.md forbids committing credentials, and a long-lived API token kept
 in a repository secret or on a laptop can be leaked and reused.
 
@@ -24,8 +24,15 @@ no project code, can request an OIDC token, and it runs in the `pypi`
 environment, so the PyPI publisher can be bound to that environment and
 the owner can require an approval there.
 
+**The distribution is named `injection-shield-proxy`.** PyPI refused
+`injection-shield` as too similar to an existing, unrelated project,
+`injectionshield` (PyPI compares names without separators). The command
+(`injection-shield`) and the import package (`shield`) keep their names,
+so only the `pip install` line changes. The first release on PyPI is
+`1.0.1`; `1.0.0` stays on the GitHub release only.
+
 The owner registers the publisher once on PyPI: project
-`injection-shield`, owner `pratikjeware`, repository `injection-shield`,
+`injection-shield-proxy`, owner `pratikjeware`, repository `injection-shield`,
 workflow `release.yml`, environment `pypi`.
 
 ## Alternatives considered

@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone **M7** (dashboard, packaging, publication) is current: the Streamlit dashboard, the container image with `docker compose`, and the pip-installable package with a `dashboard` extra are built; `v1.0.0` is the first release; the PyPI upload follows the tag, and the blog post and talk are drafted. M0 to M6 are complete. See the [M7 report](docs/milestones/M7.md) and, for the evaluation, the [M6 report](docs/milestones/M6.md). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material).
+**Status:** milestone **M7** (dashboard, packaging, publication) is current: the Streamlit dashboard, the container image with `docker compose`, and the pip-installable package with a `dashboard` extra are built; `v1.0.0` is the first release and `v1.0.1` the first on PyPI (`pip install injection-shield-proxy`); the blog post is written and the talk drafted. M0 to M6 are complete. See the [M7 report](docs/milestones/M7.md) and, for the evaluation, the [M6 report](docs/milestones/M6.md). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material).
 
 InjectionShield is an OpenAI-compatible proxy that sits between an agent and its model. It inspects every message by provenance (signatures, a fine-tuned DeBERTa-v3-small classifier, spotlighting of untrusted tool output), checks every tool call the model makes against the untrusted content it read (taint tracking), and strips exfiltrating links and secrets from answers. Every decision is logged as one NDJSON event and shown in a dashboard.
 
@@ -23,10 +23,10 @@ curl -s http://127.0.0.1:8080/v1/chat/completions -H 'content-type: application/
 open http://127.0.0.1:8501                # the dashboard (xdg-open on Linux)
 ```
 
-**pip** (Python 3.12; PyPI upload comes with the v1.0.0 release, until then install from GitHub):
+**pip** (Python 3.12; the PyPI package is `injection-shield-proxy`, the command is `injection-shield`):
 
 ```bash
-pip install "injection-shield[dashboard] @ git+https://github.com/pratikjeware/injection-shield.git"
+pip install "injection-shield-proxy[dashboard]"
 SHIELD_MODE=enforce injection-shield serve   # proxy on http://127.0.0.1:8080/v1
 injection-shield dashboard                   # http://127.0.0.1:8501
 ```
@@ -410,11 +410,11 @@ Normaliser runs first: NFKC, strip zero-width, decode base64 blobs > 20 chars, f
 
 ### M7 — Dashboard, Packaging, Publication (Weeks 10–11)
 - [x] Streamlit dashboard: decisions over time, top signatures, layer attribution, per-session timeline, benchmark charts ([docs](docs/dashboard.md)).
-- [x] `docker compose up` brings proxy + dashboard; `pip install injection-shield` library (PyPI-ready wheel with a `dashboard` extra; the upload is part of the release).
+- [x] `docker compose up` brings proxy + dashboard; `pip install injection-shield-proxy` library with a `dashboard` extra.
 - [x] README: quickstart (point any OpenAI-compatible client at `http://localhost:8080/v1`), architecture, results, limitations.
 - [ ] Blog + talk: "Defense-in-depth against indirect prompt injection: what actually moves ASR?" (final post in [docs/publication/](docs/publication/blog-post.md), with the 1.0.0 and utility-target results; the talk outline is a draft).
 
-**Acceptance:** v1.0.0 release. **Status:** released as `v1.0.0`; the PyPI upload and publishing the post follow. See the [M7 report](docs/milestones/M7.md).
+**Acceptance:** v1.0.0 release. **Status:** released as `v1.0.0`; on PyPI from `v1.0.1`. See the [M7 report](docs/milestones/M7.md).
 
 ---
 

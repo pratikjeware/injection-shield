@@ -22,7 +22,7 @@ uv run injection-shield dashboard               # http://127.0.0.1:8501
 From a pip install:
 
 ```bash
-pip install 'injection-shield[dashboard]'
+pip install 'injection-shield-proxy[dashboard]'
 injection-shield dashboard --event-log logs/shield-events.ndjson --results-dir eval/results
 ```
 
@@ -32,7 +32,7 @@ together (see [Installation](installation.md#docker)).
 Without the extra, the command stops with:
 
 ```text
-error: the dashboard needs Streamlit: pip install 'injection-shield[dashboard]'
+error: the dashboard needs Streamlit: pip install 'injection-shield-proxy[dashboard]'
 ```
 
 ### Options
