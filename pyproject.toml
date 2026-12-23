@@ -1,6 +1,6 @@
 [project]
-name = "injection-shield"
-version = "1.0.0"
+name = "injection-shield-proxy"
+version = "1.0.1"
 description = "A benchmarked runtime firewall for LLM agents: layered defense against direct and indirect prompt injection, jailbreaks and data exfiltration."
 readme = "README.md"
 license = "MIT"
@@ -30,7 +30,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The Streamlit dashboard (ADR 0020): `pip install 'injection-shield[dashboard]'`.
+# The Streamlit dashboard (ADR 0020): `pip install 'injection-shield-proxy[dashboard]'`.
 # The proxy itself does not need these.
 dashboard = [
     "altair>=6.4.0",
@@ -54,7 +54,7 @@ demo = [
 ]
 dev = [
     # Develop and test against the dashboard extra too.
-    "injection-shield[dashboard]",
+    "injection-shield-proxy[dashboard]",
     "bandit>=1.9",
     "deptry>=0.25",
     "mypy>=2.4",

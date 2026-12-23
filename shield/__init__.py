@@ -7,4 +7,4 @@ The package is organised by concern as laid out in README section 6.
 
 from importlib.metadata import version
 
-__version__ = version("injection-shield")
+__version__ = version("injection-shield-proxy")

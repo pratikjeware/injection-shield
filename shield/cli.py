@@ -128,7 +128,7 @@ def dashboard(
 ) -> None:
     """Run the Streamlit dashboard over the decision log and benchmark results.
 
-    Needs the dashboard extra, pip install 'injection-shield[dashboard]'. For
+    Needs the dashboard extra, pip install 'injection-shield-proxy[dashboard]'. For
     example:
 
         injection-shield dashboard --event-log logs/shield-events.ndjson

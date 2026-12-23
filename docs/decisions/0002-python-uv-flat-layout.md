@@ -19,7 +19,8 @@ the project environment and `importlib.metadata` can report its version.
   CI installs with `uv sync --locked`, which fails if the lock is stale.
 * The build backend is `uv_build` (`>=0.13.13,<0.14`), configured with
   `module-name = "shield"` and `module-root = ""` to keep README's flat
-  layout while publishing as `injection-shield`.
+  layout while publishing as `injection-shield` (published on PyPI as
+  `injection-shield-proxy`; see ADR 0022).
 * Development tools live in PEP 735 dependency groups: `dev` (lint, type,
   test, security tools) and `docs` (MkDocs). Both are default groups so
   `uv sync` gives a complete environment.

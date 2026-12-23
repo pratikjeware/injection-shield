@@ -30,17 +30,19 @@ uv run injection-shield --version
 Expected output:
 
 ```text
-1.0.0
+1.0.1
 ```
 
 ## Install with pip
 
-The package is built to be published to PyPI as `injection-shield`. Until
-the first release is published, install it from the repository:
+The package is on PyPI as `injection-shield-proxy` (the name
+`injection-shield` is too close to an existing project there; ADR 0022).
+The command and the import package keep their names, `injection-shield` and
+`shield`.
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install "injection-shield[dashboard] @ git+https://github.com/pratikjeware/injection-shield.git"
+pip install "injection-shield-proxy[dashboard]"
 injection-shield --version
 injection-shield serve            # proxy on http://127.0.0.1:8080/v1
 injection-shield dashboard        # dashboard on http://127.0.0.1:8501
@@ -55,7 +57,7 @@ bundle does not: point `SHIELD_CLASSIFIER_DIR` at one you exported (see
 To build the wheel and source distribution yourself:
 
 ```bash
-uv build                          # dist/injection_shield-<version>-py3-none-any.whl and .tar.gz
+uv build                          # dist/injection_shield_proxy-<version>-py3-none-any.whl and .tar.gz
 ```
 
 ## Docker
@@ -153,7 +155,7 @@ You should see a JSON list containing `qwen3:8b`. Record the model digest
 | Proxy answers `504 upstream_timeout` | The model took longer than `SHIELD_UPSTREAM_TIMEOUT_S` (default 300 s). The first call after `ollama pull` loads the model into memory and is slow. |
 | `address already in use` on start | Another process holds port 8080. Use `--port 9090` (or `SHIELD_PORT=9090` with compose). |
 | In Docker, the proxy answers `502 upstream_unreachable` | The container cannot reach Ollama at `host.docker.internal`. On Linux, make Ollama listen on the Docker bridge (`OLLAMA_HOST=0.0.0.0 ollama serve`) or set `SHIELD_UPSTREAM_BASE_URL` to an address the container can reach. |
-| `error: the dashboard needs Streamlit` | Install the extra: `pip install 'injection-shield[dashboard]'`. |
+| `error: the dashboard needs Streamlit` | Install the extra: `pip install 'injection-shield-proxy[dashboard]'`. |
 | The dashboard says "No decision log to show" | The proxy has not handled a request yet, or `--event-log` points elsewhere. Send one request through the proxy. |
 | `docker compose up` fails with `uv.lock` "needs to be updated" | `pyproject.toml` changed without `uv lock`; the image builds only from a current lock. Run `uv lock`. |
 | Client error `invalid_confirmation` | The `x-shield-confirm` token expired (10 minutes by default), was already used, or the request has a different `x-shield-session-id`. Ask the model again to get a new one. |

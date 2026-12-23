@@ -96,6 +96,6 @@ def run(options: LaunchOptions) -> int:
         DashboardUnavailableError: If Streamlit is not installed.
     """
     if importlib.util.find_spec("streamlit") is None:
-        msg = "the dashboard needs Streamlit: pip install 'injection-shield[dashboard]'"
+        msg = "the dashboard needs Streamlit: pip install 'injection-shield-proxy[dashboard]'"
         raise DashboardUnavailableError(msg)
     return subprocess.run(command(options), check=False).returncode

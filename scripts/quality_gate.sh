@@ -45,7 +45,12 @@ run_gate() {
       # no fixed release yet. It reaches the lock only through langgraph and
       # langsmith in the eval-only `agentdojo` and `demo` groups, never the
       # shield's runtime. Drop these ignores once a fixed orjson ships.
-      local ignores=(PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406)
+      # Pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9: ImageMath INT32_MIN / -1 crash)
+      # has no fixed release yet. It comes in through Streamlit and PyRIT;
+      # nothing here or in Streamlit calls ImageMath. Drop the ignore when a
+      # fix ships: https://github.com/pratikjeware/injection-shield/issues/16
+      local ignores=(PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406
+        GHSA-rr9w-vmjp-9cg9)
       uv run --frozen pip-audit --strict --disable-pip --require-hashes \
         "${ignores[@]/#/--ignore-vuln=}" -r "$req"
       ;;

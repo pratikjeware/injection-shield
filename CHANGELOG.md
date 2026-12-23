@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-23
+
+### Changed
+
+- The distribution is now `injection-shield-proxy`: PyPI refused
+  `injection-shield` as too similar to an existing project. Install with
+  `pip install injection-shield-proxy`; the `injection-shield` command and
+  the `shield` import package are unchanged (ADR 0022).
+- The audit gate ignores Pillow GHSA-rr9w-vmjp-9cg9 until a fixed release
+  ships; InjectionShield and Streamlit never call `ImageMath` (issue #16).
+
 ### Added (release)
 
 - `.github/workflows/release.yml` uploads a release to PyPI with trusted
@@ -323,5 +334,6 @@ First release: milestones M0 to M7.
   `require_confirmation` action.
 - AGENTS.md: points to `docs/sandbox.md` for the sandbox definition.
 
-[Unreleased]: https://github.com/pratikjeware/injection-shield/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/pratikjeware/injection-shield/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/pratikjeware/injection-shield/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/pratikjeware/injection-shield/releases/tag/v1.0.0
