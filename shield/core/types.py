@@ -68,6 +68,7 @@ class Layer(StrEnum):
 
     HEURISTICS = "heuristics"
     CLASSIFIER = "classifier"
+    EMBEDDED_REQUESTS = "embedded_requests"
     LLM_JUDGE = "llm_judge"
     SPOTLIGHT = "spotlight"
     TOOL_POLICY = "tool_policy"

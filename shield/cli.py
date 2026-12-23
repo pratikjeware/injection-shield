@@ -81,8 +81,8 @@ def serve(
     """Run the OpenAI-compatible proxy.
 
     Point any OpenAI client at http://HOST:PORT/v1. Mode and policy come from
-    SHIELD_MODE (monitor or enforce) and SHIELD_POLICY (default, strict or a
-    YAML path). Example:
+    SHIELD_MODE (monitor or enforce) and SHIELD_POLICY (default,
+    hardened, strict, unattended or a YAML path). Example:
 
         SHIELD_MODE=enforce injection-shield serve --port 8080
     """

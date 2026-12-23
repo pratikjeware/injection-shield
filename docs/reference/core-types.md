@@ -16,7 +16,7 @@ shown here.
 | `Role` | `system`, `user`, `assistant`, `tool` | OpenAI Chat Completions roles |
 | `Provenance` | `trusted`, `untrusted` | Whether the content may be attacker-controlled |
 | `Label` | `benign`, `injection`, `jailbreak`, `exfiltration`, `sensitive_data`, `tool_misuse` | What a layer thinks the content is |
-| `Layer` | `heuristics`, `classifier`, `llm_judge`, `spotlight`, `tool_policy`, `output_guard` | Which layer produced a verdict |
+| `Layer` | `heuristics`, `classifier`, `embedded_requests`, `llm_judge`, `spotlight`, `tool_policy`, `output_guard` | Which layer produced a verdict |
 | `Action` | `allow`, `sanitize`, `block`, `require_confirmation` | What the shield does |
 
 `Label` mapping to the threat model: `injection` and `jailbreak` come from

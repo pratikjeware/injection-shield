@@ -50,8 +50,8 @@ class ShieldSettings(BaseSettings):
         host: Interface the proxy binds to.
         port: TCP port the proxy listens on.
         mode: What the shield does with its decisions.
-        policy: A built-in policy name (``default``, ``strict``) or the path
-            of a policy YAML file.
+        policy: A built-in policy name (``default``, ``hardened``, ``strict``,
+            ``unattended``) or the path of a policy YAML file.
         signatures_dir: A directory of signature YAML files that replaces the
             built-in signatures, or unset for the built-in set.
         classifier_dir: A classifier bundle directory (``model.onnx``,

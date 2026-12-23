@@ -127,6 +127,9 @@ flowchart LR
 ## Residual risks we expect
 
 * Paraphrased and novel injections that evade signatures and the classifier.
+  The `hardened` policy also cuts requests written in the document's own
+  voice, but not ones in other languages or opinions passed off as content
+  ([ADR 0023](decisions/0023-embedded-requests.md)).
 * Taint tracking by token overlap misses data that the model has
   paraphrased or translated before placing it in a tool call.
 * Spotlighting depends on the upstream model honouring the marking and can

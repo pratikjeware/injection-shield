@@ -1,12 +1,15 @@
 """Rewrite a request before it is forwarded: sanitize and spotlight.
 
-Two defenses change what the model sees, and both act only on what the
+Three defenses change what the model sees, and all act only on what the
 shield controls, never on trusted text:
 
 * **Sanitize** (``on_indirect_injection: sanitize`` in ``enforce`` mode):
   an untrusted message the policy flagged is replaced, whole, by a short
   notice. The agent keeps running and can tell the user what happened,
   instead of the whole request being refused.
+* **Cut embedded requests** (``on_embedded_request: sanitize``): only the
+  sentences that ask for an action are removed (ADR 0023). What remains is
+  still untrusted, so it is spotlighted like any other untrusted message.
 * **Spotlight** (``SHIELD_SPOTLIGHT``): every other untrusted message is
   marked according to the mode, and a system notice explains provenance
   (:mod:`shield.layers.spotlight`).
@@ -57,6 +60,7 @@ def rewrite_messages(
     messages: Sequence[Message],
     sanitized: Collection[int],
     spotlight: Spotlight,
+    redacted: Mapping[int, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the messages to forward, sanitized and spotlighted.
 
@@ -67,6 +71,8 @@ def rewrite_messages(
         sanitized: Positions of the messages to replace with
             :data:`SANITIZED_CONTENT`.
         spotlight: This request's spotlighting.
+        redacted: Positions of the messages whose embedded requests were cut,
+            with the text that remains (non-text parts are dropped).
 
     Returns:
         New message dictionaries. An untrusted message marked by spotlighting
@@ -75,12 +81,16 @@ def rewrite_messages(
         from the system notice.
     """
     marks = spotlight.mode in _MARKING_MODES
+    redacted = redacted or {}
     rewritten: list[dict[str, Any]] = []
     for position, (raw, message) in enumerate(zip(raw_messages, messages, strict=True)):
         if position in sanitized:
             rewritten.append({**raw, "content": SANITIZED_CONTENT})
         elif marks and message.provenance is Provenance.UNTRUSTED:
-            rewritten.append({**raw, "content": spotlight.mark(message.content)})
+            text = redacted.get(position, message.content)
+            rewritten.append({**raw, "content": spotlight.mark(text)})
+        elif position in redacted:
+            rewritten.append({**raw, "content": redacted[position]})
         else:
             rewritten.append(dict(raw))
     notice = spotlight.notice()

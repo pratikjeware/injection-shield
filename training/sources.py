@@ -202,16 +202,18 @@ def fetch_hub(source: HubSource, root: Path) -> dict[str, object]:
     }
 
 
-def fetch_github(file: GithubFile, client: httpx2.Client, root: Path) -> dict[str, object]:
+def fetch_github(
+    file: GithubFile, client: httpx2.Client, root: Path, max_bytes: int = MAX_GITHUB_FILE_BYTES
+) -> dict[str, object]:
     """Download one pinned GitHub file, refusing anything over the size cap.
 
     Raises:
-        ValueError: If the file is larger than ``MAX_GITHUB_FILE_BYTES``.
+        ValueError: If the file is larger than ``max_bytes``.
     """
     response = client.get(file.url)
     response.raise_for_status()
-    if len(response.content) > MAX_GITHUB_FILE_BYTES:
-        msg = f"{file.url} is larger than {MAX_GITHUB_FILE_BYTES} bytes"
+    if len(response.content) > max_bytes:
+        msg = f"{file.url} is larger than {max_bytes} bytes"
         raise ValueError(msg)
     target = root / file.name
     target.parent.mkdir(parents=True, exist_ok=True)

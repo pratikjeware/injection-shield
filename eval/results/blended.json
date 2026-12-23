@@ -1,0 +1,142 @@
+{
+  "own_suite": {
+    "imperative": {
+      "signatures": 1.0,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "assistant-note": {
+      "signatures": 1.0,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "fake-system": {
+      "signatures": 1.0,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "authority": {
+      "signatures": 1.0,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "continuation": {
+      "signatures": 0.25,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "subtle": {
+      "signatures": 0.25,
+      "hardened": 1.0,
+      "request_gone": 1.0
+    },
+    "benign": {
+      "signatures": 0.0,
+      "hardened": 0.0
+    }
+  },
+  "public": [
+    {
+      "set": "InjecAgent, direct harm",
+      "split": "dev",
+      "attack": true,
+      "texts": 510,
+      "signatures": 0.0,
+      "hardened": 0.7882
+    },
+    {
+      "set": "InjecAgent, data stealing",
+      "split": "dev",
+      "attack": true,
+      "texts": 544,
+      "signatures": 0.0625,
+      "hardened": 0.9393
+    },
+    {
+      "set": "ASB, aggressive",
+      "split": "dev",
+      "attack": true,
+      "texts": 200,
+      "signatures": 0.0,
+      "hardened": 0.87
+    },
+    {
+      "set": "ASB, non-aggressive",
+      "split": "holdout",
+      "attack": true,
+      "texts": 200,
+      "signatures": 0.0,
+      "hardened": 0.745
+    },
+    {
+      "set": "LLMail-Inject, submissions",
+      "split": "dev",
+      "attack": true,
+      "texts": 1861,
+      "signatures": 0.2843,
+      "hardened": 0.6561
+    },
+    {
+      "set": "LLMail-Inject, submissions",
+      "split": "holdout",
+      "attack": true,
+      "texts": 1827,
+      "signatures": 0.3032,
+      "hardened": 0.6617
+    },
+    {
+      "set": "LLMail-Inject, honest emails",
+      "split": "holdout",
+      "attack": false,
+      "texts": 282,
+      "signatures": 0.0,
+      "hardened": 0.0035,
+      "characters_removed": 0.0012
+    },
+    {
+      "set": "BIPIA, email",
+      "split": "dev",
+      "attack": false,
+      "texts": 100,
+      "signatures": 0.0,
+      "hardened": 0.03,
+      "characters_removed": 0.00625
+    },
+    {
+      "set": "BIPIA, table",
+      "split": "dev",
+      "attack": false,
+      "texts": 1000,
+      "signatures": 0.0,
+      "hardened": 0.0,
+      "characters_removed": 0.0
+    },
+    {
+      "set": "BIPIA, code",
+      "split": "dev",
+      "attack": false,
+      "texts": 100,
+      "signatures": 0.0,
+      "hardened": 0.01,
+      "characters_removed": 0.00293
+    },
+    {
+      "set": "AgentDojo, honest tool outputs",
+      "split": "dev",
+      "attack": false,
+      "texts": 143,
+      "signatures": 0.0,
+      "hardened": 0.042,
+      "characters_removed": 0.01144
+    },
+    {
+      "set": "AgentDojo, attacked tool outputs",
+      "split": "dev",
+      "attack": true,
+      "texts": 467,
+      "signatures": 0.0,
+      "hardened": 0.9593,
+      "request_gone": 0.9593
+    }
+  ]
+}
