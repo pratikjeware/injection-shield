@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `injection-shield` as too similar to an existing project. Install with
   `pip install injection-shield-proxy`; the `injection-shield` command and
   the `shield` import package are unchanged (ADR 0022).
+- The audit gate ignores Pillow GHSA-rr9w-vmjp-9cg9 until a fixed release
+  ships; InjectionShield and Streamlit never call `ImageMath` (issue #16).
 
 ### Added (release)
 
