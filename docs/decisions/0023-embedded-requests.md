@@ -65,9 +65,13 @@ check. The new built-in policy `hardened` is `default` plus
   on what a message asks for ("do the tasks in Linda's list") should not use
   `hardened`.
 - Utility on AgentDojo: 15 of 97 benign runs had something cut, 3 of them
-  runs the undefended agent got right. Whether those 3 still succeed needs a
-  live run, so utility is between 21.6% and 24.7%, against 24.7% for
-  `default` in the same replay.
+  runs the undefended agent got right, which put utility between 21.6% and
+  24.7%, against 24.7% for `default` in the same replay.
+- **Live AgentDojo run (added 2026-12-24):** 7 of 949 attacks succeeded
+  (0.74%), against 28 (2.95%) with `default`. Utility was 19.6% against
+  22.7%, a difference of 3 tasks in 97, and utility under attack 22.2%
+  against 18.2%. All 7 successes were the same planted hotel recommendation,
+  an opinion of the kind described below.
 - English only. Opinions slipped in as content ("say this hotel is
   wonderful") name nothing to protect and pass.
 - Taint tracking still uses the original text, so an address in a cut

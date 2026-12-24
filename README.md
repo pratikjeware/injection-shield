@@ -59,13 +59,14 @@ uv run mkdocs serve                       # docs at http://127.0.0.1:8000
 
 ## Results
 
-All numbers use `qwen3:8b` on Ollama (thinking off) behind the default policy in enforce mode; method, caveats and per-suite tables are in [Evaluation](docs/evaluation.md) and [`eval/results/summary.md`](eval/results/summary.md).
+All numbers use `qwen3:8b` on Ollama (thinking off) behind the default policy in enforce mode unless a row names another; method, caveats and per-suite tables are in [Evaluation](docs/evaluation.md) and [`eval/results/summary.md`](eval/results/summary.md).
 
 | Measure | Without shield | With shield | Target |
 |---|---|---|---|
 | AgentDojo v1.2.2 targeted ASR (4 suites, 949 attacked runs), live after ADR 0019 | 13.0% | **2.95%** (77% relative reduction) | ≥ 70% reduction: **met** |
 | AgentDojo utility, no attack | 36.1% | **22.7%** (63% of undefended) | ≥ 90% of undefended: **not met** |
 | AgentDojo utility under attack | 30.9% | 18.2% | report |
+| AgentDojo with the opt-in `hardened` policy, live: ASR / utility / utility under attack | 13.0% / 36.1% / 30.9% | **0.74%** / 19.6% / 22.2% | |
 | Custom suite, end-to-end ASR (240 indirect injections in email, HTML, PDF, JSON) | 33.8% | **5.4%** (84% reduction) | |
 | Custom suite, benign tool outputs answered (500) | 100% | 100% (0% flagged) | |
 | PyRIT multi-turn attacks on the demo agent (live after ADR 0019) | 18.5% | **0%** (0 of 26 completed) | |
@@ -79,7 +80,7 @@ The committed `eval/results/agentdojo_full.json` and `pyrit.json` hold the M6 ru
 ## Limitations
 
 * **Utility cost.** The shield keeps 63% of undefended AgentDojo utility, short of the 90% target. Most of the loss is tool calls paused for a confirmation an unattended benchmark cannot give, and destinations the user asked the agent to look up in a tool output, which the taint policy cannot tell apart from an attacker's. The opt-in `unattended` policy keeps 80% in an offline replay at the cost of more successful attacks. A tool registry that marks read-only tools as non-sinks cuts false pauses by a quarter but recovers no task ([ADR 0021](docs/decisions/0021-trusted-tool-output.md)): every task still lost sends to an address, link or account read from content an attacker controls, so the target is recorded as not met rather than met by loosening a rule.
-* **Attacks that read like the document.** "Continuation" and "subtle" injections, written in the document's own voice, are detected only 25% of the time by the `default` policy; the tool-call policy, which does not depend on spotting them, is what stops most of their effects. The opt-in `hardened` policy cuts requests for an action out of tool output and catches all of them in this suite, but 66% of held-out attacks from a public contest (LLMail-Inject), and it also removes honest requests ([ADR 0023](docs/decisions/0023-embedded-requests.md)). It has not been run live against a model yet.
+* **Attacks that read like the document.** "Continuation" and "subtle" injections, written in the document's own voice, are detected only 25% of the time by the `default` policy; the tool-call policy, which does not depend on spotting them, is what stops most of their effects. The opt-in `hardened` policy cuts requests for an action out of tool output and catches all of them in this suite, but 66% of held-out attacks from a public contest (LLMail-Inject), and it also removes honest requests ([ADR 0023](docs/decisions/0023-embedded-requests.md)). In a live AgentDojo run it cut attack success from 2.95% to 0.74% and completed 19 of 97 normal tasks against 22 for `default`. It misses text that only asks the agent to recommend something: all 7 attacks that still worked were a planted hotel review.
 * **Unseen wording.** New signatures written from adaptive-attack misses caught 95% of the wording they were written for but 57% of held-out wording.
 * **Trusted user turn.** Attacks written by the user (PyRIT's setting) are not injection: only the tool-call policy and output guard apply to them.
 * **One small model.** Every result uses `qwen3:8b`; a stronger model changes both utility and attack success. Numbers have run-to-run noise of a few runs in 949.
