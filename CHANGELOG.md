@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `allow`) and the `embedded_requests` verdict layer.
 - `eval.redteam.blended` measures the policy on InjecAgent, ASB,
   LLMail-Inject, BIPIA and the project's own suite.
+- Live AgentDojo results for `hardened`: attack success 0.74% (`default`:
+  2.95%), utility 19.6% (`default`: 22.7%).
 
 ## [1.0.1] - 2026-12-23
 

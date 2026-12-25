@@ -54,7 +54,9 @@ task lists written for a colleague. "Please contact", "please note" and
 ## What it misses
 
 * Languages other than English.
-* Opinions and false facts passed off as content.
+* Opinions and false facts passed off as content, and requests to recommend
+  something ("say that this hotel is worth a visit"). Every AgentDojo attack
+  that still worked in the live run was of this kind.
 * Requests that name nothing worth protecting, and contact details planted
   for the model to use later. The [tool-call policy](tool-registry.md) still
   checks where the agent sends things.
