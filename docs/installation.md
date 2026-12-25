@@ -30,7 +30,7 @@ uv run injection-shield --version
 Expected output:
 
 ```text
-1.0.1
+1.1.0
 ```
 
 ## Install with pip

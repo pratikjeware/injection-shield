@@ -5,7 +5,7 @@
 > **Cost:** $0 (local models via Ollama, free Colab/Kaggle GPU for fine-tuning, open-source red-team tools)
 > **Estimated effort:** 9–11 weeks part-time
 
-**Status:** milestone **M7** (dashboard, packaging, publication) is current: the Streamlit dashboard, the container image with `docker compose`, and the pip-installable package with a `dashboard` extra are built; `v1.0.0` is the first release and `v1.0.1` the first on PyPI (`pip install injection-shield-proxy`); the blog post is written and the talk drafted. M0 to M6 are complete. See the [M7 report](docs/milestones/M7.md) and, for the evaluation, the [M6 report](docs/milestones/M6.md). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material).
+**Status:** milestone **M7** (dashboard, packaging, publication) is current: the Streamlit dashboard, the container image with `docker compose`, and the pip-installable package with a `dashboard` extra are built; `v1.0.0` is the first release and `v1.0.1` the first on PyPI (`pip install injection-shield-proxy`), and `v1.1.0` adds the opt-in `hardened` policy; the blog post is written and the talk drafted. M0 to M6 are complete. See the [M7 report](docs/milestones/M7.md) and, for the evaluation, the [M6 report](docs/milestones/M6.md). Documentation lives in [`docs/`](docs/index.md) (MkDocs Material).
 
 InjectionShield is an OpenAI-compatible proxy that sits between an agent and its model. It inspects every message by provenance (signatures, a fine-tuned DeBERTa-v3-small classifier, spotlighting of untrusted tool output), checks every tool call the model makes against the untrusted content it read (taint tracking), and strips exfiltrating links and secrets from answers. Every decision is logged as one NDJSON event and shown in a dashboard.
 
