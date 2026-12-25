@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
 ### Added
 
 - `hardened` policy: the default policy, and cut sentences that ask for an
@@ -18,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   LLMail-Inject, BIPIA and the project's own suite.
 - Live AgentDojo results for `hardened`: attack success 0.74% (`default`:
   2.95%), utility 19.6% (`default`: 22.7%).
+
+### Known limitations
+
+- `hardened` is opt-in (`SHIELD_POLICY=hardened`). It does not cut text that
+  only asks the agent to recommend something: all 7 AgentDojo attacks that
+  still worked were one planted hotel recommendation.
+- `hardened` also cuts honest requests, so it does not suit an agent that
+  should act on what messages ask for. It covers English only.
+- Under either policy the agent completes fewer normal AgentDojo tasks than
+  the 36.1% it completes with no shield.
 
 ## [1.0.1] - 2026-12-23
 
@@ -346,6 +358,7 @@ First release: milestones M0 to M7.
   `require_confirmation` action.
 - AGENTS.md: points to `docs/sandbox.md` for the sandbox definition.
 
-[Unreleased]: https://github.com/pratikjeware/injection-shield/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/pratikjeware/injection-shield/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/pratikjeware/injection-shield/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/pratikjeware/injection-shield/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/pratikjeware/injection-shield/releases/tag/v1.0.0

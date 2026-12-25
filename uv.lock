@@ -1186,7 +1186,7 @@ wheels = [
 
 [[package]]
 name = "injection-shield-proxy"
-version = "1.0.1"
+version = "1.1.0"
 source = { editable = "." }
 default-groups = ["agentdojo", "demo", "dev", "docs", "redteam", "training"]
 dependencies = [
